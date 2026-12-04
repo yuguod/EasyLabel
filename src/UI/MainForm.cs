@@ -113,7 +113,7 @@ namespace EasyLabel.UI
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 74,
+                Height = 84,
                 BackColor = Color.White
             };
             header.Paint += (s, e) =>
@@ -128,15 +128,15 @@ namespace EasyLabel.UI
             {
                 Image = LoadLogoImage("logo-icon.png"),
                 BackColor = Color.White,
-                Size = new Size(46, 46),
-                Location = new Point(16, 14)
+                Size = new Size(56, 56),
+                Location = new Point(14, 10)
             };
             header.Controls.Add(logo);
 
             var title = Theme.Label(AppInfo.ProductName, 18f, Theme.Text, FontStyle.Bold);
-            title.Location = new Point(72, 12);
+            title.Location = new Point(84, 14);
             var subtitle = Theme.Label(AppInfo.Tagline, 8.8f, Theme.Muted);
-            subtitle.Location = new Point(74, 45);
+            subtitle.Location = new Point(86, 48);
             header.Controls.Add(title);
             header.Controls.Add(subtitle);
 
