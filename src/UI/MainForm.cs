@@ -201,7 +201,7 @@ namespace EasyLabel.UI
             // 左下角版本号兼作“检查更新”入口：常驻可见，不额外占导航栏位置。
             var version = new Button
             {
-                Text = "v" + AppInfo.Version + " · " + EditionText(),
+                Text = "v" + AppInfo.Version,
                 Dock = DockStyle.Bottom,
                 Height = 30,
                 FlatStyle = FlatStyle.Flat,

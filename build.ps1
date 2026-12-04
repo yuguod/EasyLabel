@@ -148,7 +148,9 @@ $packageItems = @(
     (Join-Path $appDir 'THIRD-PARTY-NOTICES.txt'),
     (Join-Path $appDir 'LICENSES'),
     (Join-Path $appDir 'docs'),
-    (Join-Path $appDir 'samples')
+    (Join-Path $appDir 'samples'),
+    (Join-Path $appDir 'logo-icon.png'),
+    (Join-Path $appDir 'logo-full.png')
 ) | Where-Object { Test-Path $_ }
 
 # ---------------------------------------------------------------- 绿色包（含 portable.flag）

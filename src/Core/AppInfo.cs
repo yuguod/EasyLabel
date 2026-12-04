@@ -11,7 +11,7 @@ namespace EasyLabel.Core
     {
         public const string ProductName = "EasyLabel 标签轻松打";
         public const string ShortName = "EasyLabel";
-        public const string Tagline = "标签打印 · ZPL 直发 · 203 / 300 / 600 dpi · 40×15 / 30×25 / 30×20 / 自定义";
+        public const string Tagline = "条码标签轻松打印 · 小软件大本领 · 自由编辑 · ZPL直发";
 
         /// <summary>著作权人。署名用账号名，若要强化权利主张可改为真实姓名。</summary>
         public const string Author = "yuguod";

@@ -323,7 +323,7 @@ namespace EasyLabel.UI
             string current = "v" + AppInfo.Version;
             if (string.IsNullOrEmpty(_availableVersion))
             {
-                SetVersionLinkText(current + " · " + EditionText(), Theme.Muted, false);
+                SetVersionLinkText(current, Theme.Muted, false);
                 return;
             }
 
