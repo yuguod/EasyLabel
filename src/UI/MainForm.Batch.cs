@@ -71,11 +71,12 @@ namespace EasyLabel.UI
 
             var left = new FlowLayoutPanel
             {
-                Dock = DockStyle.Left,
-                Width = 668,
+                Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
-                BackColor = Color.White
+                BackColor = Color.White,
+                AutoScroll = true,
+                AutoScrollMargin = new Size(0, 0)
             };
             _batchImport = UiKit.PrimaryButton("导入 Excel/CSV");
             _batchImport.Size = new Size(150, 36);
@@ -96,10 +97,14 @@ namespace EasyLabel.UI
             clear.Size = new Size(50, 36);
             clear.Click += (s, e) => ClearBatch();
             var all = UiKit.LinkButton("全选");
-            all.Size = new Size(44, 36);
+            all.AutoSize = false;
+            all.Size = new Size(52, 36);
+            all.Margin = new Padding(2, 3, 2, 3);
             all.Click += (s, e) => SelectAll(true);
             var none = UiKit.LinkButton("全不选");
-            none.Size = new Size(50, 36);
+            none.AutoSize = false;
+            none.Size = new Size(64, 36);
+            none.Margin = new Padding(2, 3, 2, 3);
             none.Click += (s, e) => SelectAll(false);
             left.Controls.Add(_batchImport);
             left.Controls.Add(template);
@@ -137,8 +142,8 @@ namespace EasyLabel.UI
             right.Controls.Add(_batchSaveZpl);
             right.Controls.Add(_batchPrint);
 
-            toolbar.Controls.Add(right);
             toolbar.Controls.Add(left);
+            toolbar.Controls.Add(right);
 
             var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card };
             var gridCard = new CardPanel("标签数据") { AutoFitHeight = false };
@@ -262,7 +267,7 @@ namespace EasyLabel.UI
                 RowCount = 2,
                 BackColor = Theme.Background
             };
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.Controls.Add(toolbar, 0, 0);
             root.Controls.Add(content, 0, 1);
