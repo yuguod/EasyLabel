@@ -20,8 +20,17 @@ namespace EasyLabel.Core
         public List<string> Warnings { get; private set; }
         public string Info { get; private set; }
 
+        /// <summary>
+        /// 打印偏移补偿（点阵）：正数向右/向下，负数向左/向上。
+        /// 记录在这里而不是塞进位图，是为了打印时用 ZPL 的 ^LS/^LT 指令下发——
+        /// 位图平移在负偏移时会裁掉左上内容，而指令平移是整幅移动、不裁剪。
+        /// </summary>
+        public int OffsetXDots { get; private set; }
+        public int OffsetYDots { get; private set; }
+
         public RenderedLabel(Bitmap bitmap, byte[] packedBits, int stride, int width, int height,
-            LabelSpec spec, int dpi, LayoutMode mode, List<string> warnings, string info)
+            LabelSpec spec, int dpi, LayoutMode mode, List<string> warnings, string info,
+            int offsetXDots, int offsetYDots)
         {
             Bitmap = bitmap;
             PackedBits = packedBits;
@@ -33,6 +42,8 @@ namespace EasyLabel.Core
             Mode = mode;
             Warnings = warnings ?? new List<string>();
             Info = info ?? "";
+            OffsetXDots = offsetXDots;
+            OffsetYDots = offsetYDots;
         }
 
         public void Dispose()
@@ -70,22 +81,19 @@ namespace EasyLabel.Core
                     if (!layout.IsValid)
                         throw new LabelRenderException(layout.Errors);
 
-                    // 打印偏移补偿：整幅内容按点阵整体平移，超出标签的部分随之被裁掉。
-                    // 放在位图里而不是 ^LH 里，是因为部分固件对负的 ^LH 支持不一致，
-                    // 而位图偏移是“所见即所得”，预览、另存 ZPL、网络直发三条路径完全一致。
-                    int offsetX = options.MmToDots(options.OffsetXMm);
-                    int offsetY = options.MmToDots(options.OffsetYMm);
-                    if (offsetX != 0 || offsetY != 0)
-                        g.TranslateTransform(offsetX, offsetY);
+                    // 打印偏移补偿：不再在位图里平移（负偏移会把左上内容裁掉），
+                    // 而是把偏移量记到 RenderedLabel，打印时用 ZPL 的 ^LS/^LT 整幅移动。
                     layout.Draw(g);
                 }
 
+                int offsetX = options.MmToDots(options.OffsetXMm);
+                int offsetY = options.MmToDots(options.OffsetYMm);
                 byte[] packed;
                 int stride;
                 Pack(source, out packed, out stride);
                 Bitmap preview = Create1bppBitmap(packed, w, h, stride, options.Dpi);
                 return new RenderedLabel(preview, packed, stride, w, h, spec, options.Dpi,
-                    layout.Mode, layout.Warnings, layout.InfoText);
+                    layout.Mode, layout.Warnings, layout.InfoText, offsetX, offsetY);
             }
         }
 
@@ -158,7 +166,8 @@ namespace EasyLabel.Core
                 warnings.Add("测试页：请用尺子核对 " + spec.Name + " 尺寸");
                 if (!string.IsNullOrEmpty(printerName)) warnings.Add("打印机：" + printerName);
                 return new RenderedLabel(preview, packed, stride, w, h, spec, options.Dpi,
-                    LayoutMode.TextQr, warnings, "测试页 · " + spec.Name + " · " + options.Dpi + " dpi");
+                    LayoutMode.TextQr, warnings, "测试页 · " + spec.Name + " · " + options.Dpi + " dpi",
+                    options.MmToDots(options.OffsetXMm), options.MmToDots(options.OffsetYMm));
             }
         }
 

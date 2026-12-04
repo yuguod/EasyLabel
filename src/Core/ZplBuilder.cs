@@ -37,6 +37,7 @@ namespace EasyLabel.Core
             // 真正决定打印尺寸的是 ^PW 和打印机分辨率。
             sb.Append("^LL").Append(image.HeightDots.ToString(CultureInfo.InvariantCulture)).Append(LineBreak);
             sb.Append("^LH0,0").Append(LineBreak);
+            AppendShift(sb, image);
             sb.Append(printOptions.MediaType == MediaType.Continuous ? "^MNN" : "^MNY").Append(LineBreak);
             sb.Append("^MD").Append(printOptions.Darkness.ToString(CultureInfo.InvariantCulture)).Append(LineBreak);
             sb.Append("^PR").Append(printOptions.Speed.ToString(CultureInfo.InvariantCulture)).Append(LineBreak);
@@ -56,6 +57,33 @@ namespace EasyLabel.Core
             sb.Append("^FS").Append(LineBreak);
             sb.Append("^XZ").Append(LineBreak);
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 把打印偏移补偿写成 ZPL 指令。位图本身保持完整不裁剪，偏移交给打印机整幅移动：
+        /// <c>^LS</c>（Label Shift）水平移动，正左负右；<c>^LT</c>（Label Top）垂直移动，正下负上。
+        /// 软件语义是 OffsetX 正右负左、OffsetY 正下负上，所以换算成 <c>^LS=-x</c>、<c>^LT=y</c>。
+        /// </summary>
+        private static void AppendShift(StringBuilder sb, RenderedLabel image)
+        {
+            int shiftX = -image.OffsetXDots;
+            int shiftY = image.OffsetYDots;
+            if (shiftX == 0 && shiftY == 0) return;
+
+            // ^LS 范围 -9999..9999，正常偏移（±20mm @600dpi 约 ±472 点）都在范围内。
+            if (shiftX < -9999) shiftX = -9999;
+            if (shiftX > 9999) shiftX = 9999;
+
+            // ^LT 范围受固件限制，多数机型 -120..120 点（600dpi 约 ±5mm）。
+            // 超出部分 clamp，提示用户剩余偏移需在打印机前面板「Label Top」里设置。
+            const int ltLimit = 120;
+            if (shiftY < -ltLimit) shiftY = -ltLimit;
+            if (shiftY > ltLimit) shiftY = ltLimit;
+
+            if (shiftX != 0)
+                sb.Append("^LS").Append(shiftX.ToString(CultureInfo.InvariantCulture)).Append(LineBreak);
+            if (shiftY != 0)
+                sb.Append("^LT").Append(shiftY.ToString(CultureInfo.InvariantCulture)).Append(LineBreak);
         }
 
         /// <summary>把多张已生成好的标签拼成一个作业，份数同样走 ^PQ。</summary>

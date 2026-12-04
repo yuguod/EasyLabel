@@ -630,7 +630,8 @@ namespace EasyLabel.UI
                 RenderOptions options = GetSingleOptions();
                 RenderedLabel rendered = LabelRenderer.Render(spec, content, options);
                 _singlePreview.SetImage(rendered.Bitmap,
-                    rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + options.Dpi + " dpi");
+                    rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + options.Dpi + " dpi",
+                    rendered.OffsetXDots, rendered.OffsetYDots);
                 _singleInfo.Text = spec.Name + " · " + rendered.WidthDots + "×" + rendered.HeightDots +
                                    " 点 · " + options.Dpi + " dpi · " + rendered.Info;
                 if (rendered.Warnings.Count > 0)

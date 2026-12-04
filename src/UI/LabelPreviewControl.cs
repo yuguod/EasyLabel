@@ -10,6 +10,8 @@ namespace EasyLabel.UI
         private Bitmap _image;
         private string _caption = "";
         private string _placeholder = "标签预览";
+        private int _offsetXDots;
+        private int _offsetYDots;
 
         public LabelPreviewControl()
         {
@@ -20,10 +22,22 @@ namespace EasyLabel.UI
 
         public void SetImage(Bitmap image, string caption)
         {
-            if (ReferenceEquals(_image, image)) return;
-            if (_image != null) _image.Dispose();
+            SetImage(image, caption, 0, 0);
+        }
+
+        /// <summary>
+        /// 设置预览图并附带打印偏移补偿（点阵，正右负左 / 正下负上）。
+        /// 偏移只影响绘制位置，用来和打印端 ZPL 的 ^LS/^LT 保持“所见即所得”。
+        /// </summary>
+        public void SetImage(Bitmap image, string caption, int offsetXDots, int offsetYDots)
+        {
+            if (ReferenceEquals(_image, image) &&
+                _offsetXDots == offsetXDots && _offsetYDots == offsetYDots) return;
+            if (_image != null && !ReferenceEquals(_image, image)) _image.Dispose();
             _image = image;
             _caption = caption ?? "";
+            _offsetXDots = offsetXDots;
+            _offsetYDots = offsetYDots;
             Invalidate();
         }
 
@@ -77,6 +91,13 @@ namespace EasyLabel.UI
             float h = _image.Height * scale;
             float x = (Width - w) / 2f;
             float y = (Height - h) / 2f - Theme.SF(4);
+
+            // 打印偏移补偿：预览里把整幅内容平移，方向和打印端 ^LS/^LT 一致。
+            if (_offsetXDots != 0 || _offsetYDots != 0)
+            {
+                x += _offsetXDots * scale;
+                y += _offsetYDots * scale;
+            }
 
             using (var shadow = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
             {

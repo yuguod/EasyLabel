@@ -232,7 +232,8 @@ namespace EasyLabel.UI
                     return;
                 }
                 RenderedLabel rendered = LabelRenderer.Render(_template.GetSpec(), content, options);
-                view.SetImage(rendered.Bitmap, rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + _settings.Dpi + " dpi");
+                view.SetImage(rendered.Bitmap, rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + _settings.Dpi + " dpi",
+                    rendered.OffsetXDots, rendered.OffsetYDots);
             }
             catch (LabelRenderException ex)
             {

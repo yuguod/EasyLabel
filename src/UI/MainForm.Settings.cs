@@ -222,7 +222,7 @@ namespace EasyLabel.UI
         /// </summary>
         private void BuildOffsetCard(FlowLayoutPanel flow)
         {
-            var card = AddCard(flow, "打印偏移补偿", 214);
+            var card = AddCard(flow, "打印偏移补偿", 230);
             var table = UiKit.FormTable(4);
 
             _offsetX = UiKit.Numeric(-20, 20, (decimal)_settings.PrintOffsetXMm, 1, 0.1m);
@@ -243,11 +243,12 @@ namespace EasyLabel.UI
             };
             UiKit.AddRow(table, 1, "Y 偏移 mm", _offsetY);
 
-            var hint = Theme.Label("正数往右/往下，负数往左/往上；整幅内容一起挪，超出标签的部分会被裁掉。\r\n" +
-                                   "先打一张测试页量一下差多少，再填这里；不要和边距、布局里的拖动重复补偿。", 8.4f, Theme.Muted);
+            var hint = Theme.Label("正数往右/往下，负数往左/往上；整幅内容一起挪，不会被裁掉。\r\n" +
+                                   "先打一张测试页量一下差多少，再填这里；不要和边距、布局里的拖动重复补偿。\r\n" +
+                                   "上下偏移由打印机 ^LT 指令实现，多数机型最多 ±5 mm（600 dpi），超出部分请在打印机前面板「标签顶部」里继续调整。", 8.4f, Theme.Muted);
             hint.AutoSize = false;
             hint.Dock = DockStyle.Fill;
-            hint.MinimumSize = new Size(0, 52);
+            hint.MinimumSize = new Size(0, 66);
             table.Controls.Add(hint, 0, 2);
             table.SetColumnSpan(hint, 2);
 

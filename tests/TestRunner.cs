@@ -603,7 +603,7 @@ internal static class TestRunner
         LabelSpec spec = LabelSpec.CreateCustom(55, 33);
         var content = new LabelContent { Text = "AB" };
 
-        // ---- 打印偏移补偿：整幅平移，X/Y 各按点阵走 ----
+        // ---- 打印偏移补偿：位图保持完整（不裁剪），偏移写成 ZPL 的 ^LS/^LT ----
         RenderOptions plain = OffsetTestOptions(2, null, TextAlign.Center);
         RenderOptions moved = OffsetTestOptions(2, null, TextAlign.Center);
         moved.OffsetXMm = 3;
@@ -613,8 +613,42 @@ internal static class TestRunner
         using (RenderedLabel r = LabelRenderer.Render(spec, content, plain)) at0 = InkRect(r.Bitmap);
         using (RenderedLabel r = LabelRenderer.Render(spec, content, moved)) at3 = InkRect(r.Bitmap);
         Check(at0.Width > 0 && at3.Width > 0, "offset ink present", at0 + " / " + at3);
-        Check(Math.Abs((at3.X - at0.X) - 3 * 8) <= 2, "offset x shifts ink", at0.X + " -> " + at3.X);
-        Check(Math.Abs((at3.Y - at0.Y) - 2 * 8) <= 2, "offset y shifts ink", at0.Y + " -> " + at3.Y);
+        // 偏移不再改位图墨迹位置（交给 ZPL 指令整幅移动，避免负偏移被裁剪）。
+        Check(Math.Abs(at3.X - at0.X) <= 1 && Math.Abs(at3.Y - at0.Y) <= 1,
+            "offset no longer shifts bitmap ink", at0 + " -> " + at3);
+
+        // 偏移量以点阵记录在 RenderedLabel 上。
+        using (RenderedLabel r = LabelRenderer.Render(spec, content, moved))
+        {
+            Check(r.OffsetXDots == 3 * 8 && r.OffsetYDots == 2 * 8, "offset stored as dots",
+                r.OffsetXDots + " / " + r.OffsetYDots);
+        }
+
+        // ZPL 里按方向换算成 ^LS（正左负右）与 ^LT（正下负上）。
+        var printOpts = new PrintOptions { Dpi = 203 };
+        string zpl = null;
+        using (RenderedLabel r = LabelRenderer.Render(spec, content, moved))
+            zpl = ZplBuilder.BuildLabel(spec, r, printOpts, "offset test");
+        Check(zpl != null && zpl.IndexOf("^LS-24", StringComparison.Ordinal) >= 0,
+            "zpl ^LS = -offsetX", zpl == null ? "" : ExtractShift(zpl));
+        Check(zpl != null && zpl.IndexOf("^LT16", StringComparison.Ordinal) >= 0,
+            "zpl ^LT = offsetY", zpl == null ? "" : ExtractShift(zpl));
+
+        // 负偏移（向左上）不再被裁剪，位图墨迹完整。
+        RenderOptions upLeft = OffsetTestOptions(2, null, TextAlign.Center);
+        upLeft.OffsetXMm = -3;
+        upLeft.OffsetYMm = -2;
+        Rectangle ul;
+        using (RenderedLabel r = LabelRenderer.Render(spec, content, upLeft))
+        {
+            ul = InkRect(r.Bitmap);
+            string zplUp = ZplBuilder.BuildLabel(spec, r, printOpts, "offset up-left");
+            Check(zplUp.IndexOf("^LS24", StringComparison.Ordinal) >= 0, "zpl ^LS positive shifts left",
+                ExtractShift(zplUp));
+            Check(zplUp.IndexOf("^LT-16", StringComparison.Ordinal) >= 0, "zpl ^LT negative shifts up",
+                ExtractShift(zplUp));
+        }
+        Check(ul.X == at0.X && ul.Y == at0.Y, "negative offset keeps ink intact", at0 + " -> " + ul);
 
         RenderOptions bigOffset = new RenderOptions { OffsetXMm = 25, OffsetYMm = -25 };
         bigOffset.Normalize();
@@ -726,6 +760,19 @@ internal static class TestRunner
         }
         if (maxX < 0) return Rectangle.Empty;
         return Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
+    }
+
+    private static string ExtractShift(string zpl)
+    {
+        if (zpl == null) return "";
+        var sb = new System.Text.StringBuilder();
+        foreach (string line in zpl.Split('\r', '\n'))
+        {
+            if (line.StartsWith("^LS", StringComparison.Ordinal) ||
+                line.StartsWith("^LT", StringComparison.Ordinal))
+                sb.Append(line).Append(' ');
+        }
+        return sb.ToString().Trim();
     }
 
     /// <summary>旧版模版里的布局是绝对坐标，读取时要按当时的边距平移过来。</summary>

@@ -855,7 +855,8 @@ namespace EasyLabel.UI
                 LabelContent content = row.ToContent(options);
                 RenderedLabel rendered = LabelRenderer.Render(spec, content, options.CreateRenderOptions());
                 _batchPreview.SetImage(rendered.Bitmap,
-                    rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + _settings.Dpi + " dpi");
+                    rendered.WidthDots + " × " + rendered.HeightDots + " 点 · " + _settings.Dpi + " dpi",
+                    rendered.OffsetXDots, rendered.OffsetYDots);
                 _batchInfo.Text = "第 " + row.RowNumber + " 行 · " + spec.Name + " · " + rendered.Info;
                 _batchWarnings.Text = rendered.Warnings.Count > 0 ? string.Join("\r\n", rendered.Warnings.ToArray()) : "";
                 _batchWarnings.ForeColor = Theme.Warning;
