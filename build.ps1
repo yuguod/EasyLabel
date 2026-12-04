@@ -99,6 +99,9 @@ New-Item -ItemType Directory -Force -Path (Join-Path $appDir 'samples') | Out-Nu
 Copy-Item (Join-Path $root 'samples\*') (Join-Path $appDir 'samples') -Recurse -Force
 Copy-Item (Join-Path $root 'README.md') $appDir -Force
 Copy-Item (Join-Path $root 'LICENSE') $appDir -Force
+# 界面 logo（header 小图标 + 关于页完整 logo）
+Copy-Item (Join-Path $root 'assets\logo-icon.png') $appDir -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'assets\logo-full.png') $appDir -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $appDir -Force
 if (Test-Path (Join-Path $root 'LICENSES')) {
     Copy-Item (Join-Path $root 'LICENSES') $appDir -Recurse -Force

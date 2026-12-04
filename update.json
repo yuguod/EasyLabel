@@ -1,9 +1,9 @@
 {
-    "version":  "1.15.1",
+    "version":  "1.15.2",
     "releaseDate":  "2026-12-04",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.1/EasyLabel-1.15.1-update.zip",
-    "sha256":  "dda9e36a8f9a82db4ac35075d7e69e7c6845e3f44b2d249a5324ef46cf34389e",
-    "size":  2264761,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.2/EasyLabel-1.15.2-update.zip",
+    "sha256":  "",
+    "size":  0,
     "mandatory":  false,
-    "notes":  "v1.15.1\n\n· 资产标签流程调整：点“资产标签…”直接进入，先选文件导入（所有列默认勾为“自定义字段”），再选三行文字列与二维码两列。\n· 二维码两列内容均可自选，二维码位置可选“右侧/左侧”，三行文字自动排在另一侧。"
+    "notes":  "v1.15.2\n\n· 界面添加软件 Logo：主界面软件名前显示定位图标，关于页展示完整 Logo。"
 }

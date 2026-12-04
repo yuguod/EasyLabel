@@ -575,4 +575,45 @@ namespace EasyLabel.UI
             }
         }
     }
+
+    /// <summary>
+    /// 显示一张 logo 图片的自绘控件：在 OnPaint 里按比例缩放绘制，
+    /// 这样 DrawToBitmap / 屏幕渲染都能正确出图（PictureBox 在 DrawToBitmap 下不渲染）。
+    /// </summary>
+    public sealed class LogoBox : Control
+    {
+        private Image _image;
+
+        public Image Image
+        {
+            get { return _image; }
+            set { _image = value; Invalidate(); }
+        }
+
+        public LogoBox()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (_image == null || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
+
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            e.Graphics.Clear(BackColor);
+
+            // 保持宽高比缩放，居中显示。
+            float scale = Math.Min((float)ClientSize.Width / _image.Width,
+                                   (float)ClientSize.Height / _image.Height);
+            float w = _image.Width * scale;
+            float h = _image.Height * scale;
+            float x = (ClientSize.Width - w) / 2f;
+            float y = (ClientSize.Height - h) / 2f;
+            e.Graphics.DrawImage(_image, x, y, w, h);
+        }
+    }
 }

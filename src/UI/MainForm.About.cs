@@ -45,6 +45,15 @@ namespace EasyLabel.UI
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card };
 
+            var logoBox = new LogoBox
+            {
+                Image = LoadLogoImage("logo-full.png"),
+                BackColor = Theme.Card,
+                Dock = DockStyle.Top,
+                Height = 96,
+                Margin = new Padding(0, 8, 0, 4)
+            };
+
             var name = Theme.Label(AppInfo.ProductName, 16f, Theme.Text, FontStyle.Bold);
             name.AutoSize = false;
             name.Dock = DockStyle.Top;
@@ -103,11 +112,12 @@ namespace EasyLabel.UI
             buttons.Controls.Add(folder);
             buttons.Controls.Add(copy);
 
-            // Dock=Top 的控件按“后添加的在上方”排列，所以这里倒序加入。
+            // Dock=Top 的控件按“后添加的在上方”排列，所以这里倒序加入；logo 最后添加以排在最上方。
             body.Controls.Add(table);
             body.Controls.Add(tagline);
             body.Controls.Add(name);
             body.Controls.Add(buttons);
+            body.Controls.Add(logoBox);
             card.Content.Controls.Add(body);
 
             return card;

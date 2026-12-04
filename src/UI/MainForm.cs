@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using EasyLabel.Core;
 
@@ -123,10 +124,19 @@ namespace EasyLabel.UI
                     e.Graphics.FillRectangle(brush, 0, 0, 4, header.Height);
             };
 
+            var logo = new LogoBox
+            {
+                Image = LoadLogoImage("logo-icon.png"),
+                BackColor = Color.White,
+                Size = new Size(46, 46),
+                Location = new Point(16, 14)
+            };
+            header.Controls.Add(logo);
+
             var title = Theme.Label(AppInfo.ProductName, 18f, Theme.Text, FontStyle.Bold);
-            title.Location = new Point(24, 12);
+            title.Location = new Point(72, 12);
             var subtitle = Theme.Label(AppInfo.Tagline, 8.8f, Theme.Muted);
-            subtitle.Location = new Point(26, 45);
+            subtitle.Location = new Point(74, 45);
             header.Controls.Add(title);
             header.Controls.Add(subtitle);
 
@@ -406,6 +416,22 @@ namespace EasyLabel.UI
         {
             _statusLabel.Text = text ?? "";
             _statusLabel.ForeColor = error ? Theme.Error : (warning ? Theme.Warning : Theme.Muted);
+        }
+
+        /// <summary>从程序目录加载 logo 图片；不存在时返回 null（界面自动隐藏图片）。</summary>
+        private static Image LoadLogoImage(string fileName)
+        {
+            try
+            {
+                // 用程序集所在目录，避免被其他宿主进程（如测试脚本）加载时 BaseDirectory 指向错误。
+                string dir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                string path = Path.Combine(dir ?? AppDomain.CurrentDomain.BaseDirectory, fileName);
+                return File.Exists(path) ? Image.FromFile(path) : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private void UpdatePrinterHint()
