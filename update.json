@@ -2,8 +2,8 @@
     "version":  "1.15.2",
     "releaseDate":  "2026-12-04",
     "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.2/EasyLabel-1.15.2-update.zip",
-    "sha256":  "",
-    "size":  0,
+    "sha256":  "06a2cfcecf1bd6cc0647727e5018127e829c3c8f1d294599705c4f7291e14461",
+    "size":  2265073,
     "mandatory":  false,
     "notes":  "v1.15.2\n\n· 界面添加软件 Logo：主界面软件名前显示定位图标，关于页展示完整 Logo。"
 }
