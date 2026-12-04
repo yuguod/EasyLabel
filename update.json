@@ -1,9 +1,9 @@
 {
-    "version":  "1.15.4",
+    "version":  "1.15.5",
     "releaseDate":  "2026-12-04",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.4/EasyLabel-1.15.4-update.zip",
-    "sha256":  "c8ea903c0786cc9b7afe890199f395f00ad32c61a607d15dfa4a1ca2e7abed12",
-    "size":  2265384,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.5/EasyLabel-1.15.5-update.zip",
+    "sha256":  "",
+    "size":  0,
     "mandatory":  false,
-    "notes":  "v1.15.4\n\n· 修复资产标签：标签数据表格动态显示自定义字段列并支持横向滚动，修复状态列误判为“有误”的问题。"
+    "notes":  "v1.15.5\n\n· 修复打印偏移补偿：改用 ZPL ^LS/^LT 指令整幅移动，向左上偏移不再裁剪内容，解决 ZT610R 等打印机打印位置靠右下的问题。"
 }
