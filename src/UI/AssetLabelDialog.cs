@@ -21,6 +21,7 @@ namespace EasyLabel.UI
         private ComboBox _qrColA;
         private ComboBox _qrColB;
         private TextBox _separator;
+        private ComboBox _qrSide;
         private Label _summary;
         private Label _hint;
         private Button _ok;
@@ -40,7 +41,7 @@ namespace EasyLabel.UI
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(Theme.S(560), Theme.S(430));
+            ClientSize = new Size(Theme.S(560), Theme.S(460));
             BackColor = Theme.Background;
             Font = Theme.Ui(9f);
 
@@ -114,7 +115,7 @@ namespace EasyLabel.UI
         private Control BuildBody()
         {
             var card = new CardPanel("字段配对") { Dock = DockStyle.Fill };
-            var table = UiKit.FormTable(7);
+            var table = UiKit.FormTable(8);
 
             _line1 = UiKit.Combo();
             FillFields(_line1);
@@ -153,6 +154,13 @@ namespace EasyLabel.UI
             qrRow2.Controls.Add(_qrColB);
             UiKit.AddRow(table, 4, "二维码·列B", qrRow2, fill: true);
 
+            // 二维码位置：左 / 右（三行文字在另一侧）。
+            _qrSide = UiKit.Combo();
+            _qrSide.DropDownStyle = ComboBoxStyle.DropDownList;
+            _qrSide.Items.AddRange(new object[] { "右侧", "左侧" });
+            _qrSide.SelectedIndex = 0;
+            UiKit.AddRow(table, 5, "二维码位置", _qrSide, fill: true);
+
             AssignDefaults();
 
             // 选择变化时刷新二维码内容示例。
@@ -167,7 +175,7 @@ namespace EasyLabel.UI
             _summary.AutoSize = false;
             _summary.Dock = DockStyle.Fill;
             _summary.MinimumSize = new Size(0, Theme.S(40));
-            table.Controls.Add(_summary, 0, 5);
+            table.Controls.Add(_summary, 0, 6);
             table.SetColumnSpan(_summary, 2);
 
             card.Content.Controls.Add(table);
@@ -217,6 +225,7 @@ namespace EasyLabel.UI
             string a = _qrColA.SelectedItem == null ? "" : Convert.ToString(_qrColA.SelectedItem);
             string b = _qrColB.SelectedItem == null ? "" : Convert.ToString(_qrColB.SelectedItem);
             string sep = (_separator.Text ?? "").Replace("{", "{{").Replace("}", "}}");
+            bool qrRight = _qrSide == null || _qrSide.SelectedIndex != 1; // 1 = 左侧
 
             if (l1.Length == 0 && l2.Length == 0 && l3.Length == 0)
             {
@@ -231,16 +240,16 @@ namespace EasyLabel.UI
                 return;
             }
 
-            LayoutResult = BuildLayout(l1, l2, l3, a, b, sep);
+            LayoutResult = BuildLayout(l1, l2, l3, a, b, sep, qrRight);
             DialogResult = DialogResult.OK;
             Close();
         }
 
         /// <summary>
-        /// 按标签安全区生成「左文字 + 右二维码」布局。
-        /// 文字块占左侧约 62% 宽、均分高度；二维码占右侧剩余宽度的正方形。
+        /// 按标签安全区生成「文字 + 二维码」布局，二维码可在左或右。
+        /// 文字块占剩余宽度、均分高度；二维码为正方形。
         /// </summary>
-        private FreeLayout BuildLayout(string l1, string l2, string l3, string a, string b, string sep)
+        private FreeLayout BuildLayout(string l1, string l2, string l3, string a, string b, string sep, bool qrRight)
         {
             var layout = new FreeLayout();
 
@@ -250,13 +259,15 @@ namespace EasyLabel.UI
             float H = (float)(_spec.HeightMm - m * 2);
             if (W <= 0 || H <= 0) { W = (float)_spec.WidthMm; H = (float)_spec.HeightMm; }
 
-            // 二维码尺寸：右侧正方形，取安全区高度的 82%（留边），宽度同高。
+            // 二维码尺寸：正方形，取安全区高度的 82%（留边），宽度同高。
             float qrSize = Math.Min(H * 0.82f, W * 0.34f);
-            float qrX = W - qrSize;
             float qrY = (H - qrSize) / 2f;
 
-            // 文字区：二维码左侧的剩余宽度。
-            float textW = qrX;
+            // 二维码 X：右侧 = W - qrSize；左侧 = 0。
+            float qrX = qrRight ? W - qrSize : 0f;
+            // 文字区：二维码另一侧的剩余宽度。
+            float textX = qrRight ? 0f : qrSize;
+            float textW = qrRight ? qrX : W - qrSize;
             float rowH = H / 3f;
 
             var lines = new string[] { l1, l2, l3 };
@@ -267,7 +278,7 @@ namespace EasyLabel.UI
                 {
                     Kind = FreeElementKind.Text,
                     Name = "第" + (i + 1) + "行",
-                    Box = new RectangleF(0, rowH * i, textW, rowH),
+                    Box = new RectangleF(textX, rowH * i, textW, rowH),
                     // 「表头: 值」成对输出。
                     Content = "{" + lines[i] + "::}",
                     FontSizeMm = 0,

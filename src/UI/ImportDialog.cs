@@ -49,6 +49,7 @@ namespace EasyLabel.UI
         private readonly Label _summary;
         private readonly Label _hint;
         private readonly Button _ok;
+        private readonly bool _assetMode;
         private bool _mappingReady;
 
         public SheetData SelectedSheet { get; private set; }
@@ -62,9 +63,10 @@ namespace EasyLabel.UI
 
         public List<BatchRow> ResultRows { get; private set; }
 
-        public ImportDialog(WorkbookData workbook, AppSettings settings)
+        public ImportDialog(WorkbookData workbook, AppSettings settings, bool assetMode = false)
         {
             _workbook = workbook;
+            _assetMode = assetMode;
             ResultRows = new List<BatchRow>();
             Columns = new List<ImportColumn>();
             TextColumn = -1;
@@ -322,6 +324,24 @@ namespace EasyLabel.UI
             if (SelectedSheet == null) return;
             int headerRow = HeaderRow();
             int cols = SelectedSheet.ColumnCount;
+
+            // 资产标签模式：所有列默认都勾为「自定义字段」，供后续三行文字 + 二维码两列自由选。
+            if (_assetMode)
+            {
+                _mappingReady = false;
+                _mapGrid.Rows.Clear();
+                for (int c = 0; c < cols; c++)
+                {
+                    string name = SelectedSheet.ColumnNameAt(c, headerRow);
+                    int row = _mapGrid.Rows.Add();
+                    _mapGrid.Rows[row].Cells[0].Value = true;
+                    _mapGrid.Rows[row].Cells[1].Value = name;
+                    _mapGrid.Rows[row].Cells[2].Value = RoleField;
+                }
+                _mappingReady = true;
+                RefreshPreview();
+                return;
+            }
 
             // 先按列名猜角色
             var roles = new ImportRole[cols];

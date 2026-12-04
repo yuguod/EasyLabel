@@ -656,34 +656,58 @@ namespace EasyLabel.UI
         }
 
         /// <summary>
-        /// 资产标签：选三列文字 + 两列二维码，一键生成「左三行文字 + 右二维码」的自由排版。
+        /// 资产标签：先选文件导入（按资产标签逻辑把每列勾为“自定义字段”），
+        /// 再选三列文字 + 两列二维码（可自选）与二维码左右位置，一键生成自由排版。
         /// </summary>
         private void AssetLabel()
         {
-            if (_batchRows == null || _batchRows.Count == 0)
+            using (var dialog = new OpenFileDialog())
             {
-                MessageBox.Show(this, "请先导入 Excel/CSV 数据。", "资产标签",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+                dialog.Title = "选择资产标签数据文件（Excel / CSV）";
+                dialog.Filter = "Excel / CSV (*.xlsx;*.xls;*.xlsm;*.csv)|*.xlsx;*.xls;*.xlsm;*.csv|Excel (*.xlsx;*.xls;*.xlsm)|*.xlsx;*.xls;*.xlsm|CSV (*.csv)|*.csv|所有文件 (*.*)|*.*";
+                dialog.InitialDirectory = Directory.Exists(_settings.LastImportFolder)
+                    ? _settings.LastImportFolder
+                    : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-            List<string> fields = CollectImportedFields();
-            if (fields.Count == 0)
-            {
-                MessageBox.Show(this, "导入的数据里没有“自定义字段”列。\r\n请重新导入，并在列映射里把要用到的列勾成“自定义字段”。",
-                    "资产标签", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+                try
+                {
+                    Cursor = Cursors.WaitCursor;
+                    WorkbookData workbook = ExcelImporter.LoadWorkbook(dialog.FileName);
+                    Cursor = Cursors.Default;
 
-            using (var dialog = new AssetLabelDialog(GetBatchSpec(), fields))
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.LayoutResult == null) return;
+                    // 资产标签模式：导入对话框里默认所有列勾为“自定义字段”。
+                    using (var import = new ImportDialog(workbook, _settings, assetMode: true))
+                    {
+                        if (import.ShowDialog(this) != DialogResult.OK) return;
+                        _settings.LastImportFolder = Path.GetDirectoryName(dialog.FileName);
+                        ApplyImportedRows(import.ResultRows, dialog.FileName);
+                    }
 
-                _batchFreeLayout = dialog.LayoutResult;
-                _batchLayoutPlan = null;
-                UpdateBatchFreeSummary();
-                OnBatchOptionsChanged();
-                SetStatus("已生成资产标签：三行文字 + 二维码，所有行按该布局打印。", false, false);
+                    List<string> fields = CollectImportedFields();
+                    if (fields.Count == 0)
+                    {
+                        MessageBox.Show(this, "没有可用的字段列。", "资产标签",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    using (var config = new AssetLabelDialog(GetBatchSpec(), fields))
+                    {
+                        if (config.ShowDialog(this) != DialogResult.OK || config.LayoutResult == null) return;
+                        _batchFreeLayout = config.LayoutResult;
+                        _batchLayoutPlan = null;
+                        UpdateBatchFreeSummary();
+                        OnBatchOptionsChanged();
+                        SetStatus("已生成资产标签：三行文字 + 二维码，所有行按该布局打印。", false, false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Cursor = Cursors.Default;
+                    Logger.Error("资产标签导入失败", ex);
+                    MessageBox.Show(this, "导入失败：\r\n" + ex.Message, "资产标签", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
         }
 
