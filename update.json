@@ -1,9 +1,9 @@
 {
-    "version":  "1.15.3",
+    "version":  "1.15.4",
     "releaseDate":  "2026-12-04",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.3/EasyLabel-1.15.3-update.zip",
-    "sha256":  "19e18047175d1c01334516bd1b7daab96ead03115a5adf57f2ff92723383218c",
-    "size":  2265049,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.4/EasyLabel-1.15.4-update.zip",
+    "sha256":  "",
+    "size":  0,
     "mandatory":  false,
-    "notes":  "v1.15.3\n\n· 修复批量打印工具栏：新增“全不选”按钮，窄窗口下工具栏支持横向滚动。"
+    "notes":  "v1.15.4\n\n· 修复资产标签：标签数据表格动态显示自定义字段列并支持横向滚动，修复状态列误判为“有误”的问题。"
 }
