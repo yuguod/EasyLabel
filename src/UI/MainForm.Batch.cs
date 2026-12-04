@@ -72,36 +72,40 @@ namespace EasyLabel.UI
             var left = new FlowLayoutPanel
             {
                 Dock = DockStyle.Left,
-                Width = 616,
+                Width = 668,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = Color.White
             };
             _batchImport = UiKit.PrimaryButton("导入 Excel/CSV");
-            _batchImport.Size = new Size(154, 36);
+            _batchImport.Size = new Size(150, 36);
             _batchImport.Click += (s, e) => ImportBatch();
             var template = UiKit.SecondaryButton("导入模板");
-            template.Size = new Size(76, 36);
+            template.Size = new Size(72, 36);
             template.Click += (s, e) => SaveTemplate();
             _batchSequence = UiKit.SecondaryButton("序列…");
-            _batchSequence.Size = new Size(88, 36);
+            _batchSequence.Size = new Size(80, 36);
             _batchSequence.Click += (s, e) => GenerateSequence();
             _batchLayoutEdit = UiKit.SecondaryButton("布局编辑…");
-            _batchLayoutEdit.Size = new Size(92, 36);
+            _batchLayoutEdit.Size = new Size(86, 36);
             _batchLayoutEdit.Click += (s, e) => EditBatchLayout();
+            var asset = UiKit.SecondaryButton("资产标签…");
+            asset.Size = new Size(86, 36);
+            asset.Click += (s, e) => AssetLabel();
             var clear = UiKit.SecondaryButton("清空");
-            clear.Size = new Size(54, 36);
+            clear.Size = new Size(50, 36);
             clear.Click += (s, e) => ClearBatch();
             var all = UiKit.LinkButton("全选");
-            all.Size = new Size(46, 36);
+            all.Size = new Size(44, 36);
             all.Click += (s, e) => SelectAll(true);
             var none = UiKit.LinkButton("全不选");
-            none.Size = new Size(54, 36);
+            none.Size = new Size(50, 36);
             none.Click += (s, e) => SelectAll(false);
             left.Controls.Add(_batchImport);
             left.Controls.Add(template);
             left.Controls.Add(_batchSequence);
             left.Controls.Add(_batchLayoutEdit);
+            left.Controls.Add(asset);
             left.Controls.Add(clear);
             left.Controls.Add(all);
             left.Controls.Add(none);
@@ -634,6 +638,55 @@ namespace EasyLabel.UI
             return value;
         }
 
+        /// <summary>从已导入的行里收集字段名（按首次出现顺序，去重）。</summary>
+        private List<string> CollectImportedFields()
+        {
+            var fields = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (BatchRow row in _batchRows)
+            {
+                if (row.Fields == null) continue;
+                foreach (var pair in row.Fields)
+                {
+                    if (string.IsNullOrWhiteSpace(pair.Key)) continue;
+                    if (seen.Add(pair.Key)) fields.Add(pair.Key);
+                }
+            }
+            return fields;
+        }
+
+        /// <summary>
+        /// 资产标签：选三列文字 + 两列二维码，一键生成「左三行文字 + 右二维码」的自由排版。
+        /// </summary>
+        private void AssetLabel()
+        {
+            if (_batchRows == null || _batchRows.Count == 0)
+            {
+                MessageBox.Show(this, "请先导入 Excel/CSV 数据。", "资产标签",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            List<string> fields = CollectImportedFields();
+            if (fields.Count == 0)
+            {
+                MessageBox.Show(this, "导入的数据里没有“自定义字段”列。\r\n请重新导入，并在列映射里把要用到的列勾成“自定义字段”。",
+                    "资产标签", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (var dialog = new AssetLabelDialog(GetBatchSpec(), fields))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.LayoutResult == null) return;
+
+                _batchFreeLayout = dialog.LayoutResult;
+                _batchLayoutPlan = null;
+                UpdateBatchFreeSummary();
+                OnBatchOptionsChanged();
+                SetStatus("已生成资产标签：三行文字 + 二维码，所有行按该布局打印。", false, false);
+            }
+        }
+
         private BatchOptions GetBatchOptions()
         {
             return new BatchOptions
@@ -738,10 +791,15 @@ namespace EasyLabel.UI
             }
             if (string.IsNullOrWhiteSpace(row.Text) && string.IsNullOrWhiteSpace(row.Barcode) && string.IsNullOrWhiteSpace(row.Qr))
             {
-                _batchPreview.SetPlaceholder("该行没有可打印内容");
-                _batchInfo.Text = "第 " + row.RowNumber + " 行";
-                _batchWarnings.Text = "";
-                return;
+                // 自由排版用导入字段（{字段名} / {字段名::}）渲染，即使 Text/Barcode/Qr 为空也能出内容，
+                // 这里只在没有自由排版时才提示“没有可打印内容”。
+                if (_batchFreeLayout == null || !_batchFreeLayout.HasElements)
+                {
+                    _batchPreview.SetPlaceholder("该行没有可打印内容");
+                    _batchInfo.Text = "第 " + row.RowNumber + " 行";
+                    _batchWarnings.Text = "";
+                    return;
+                }
             }
 
             try

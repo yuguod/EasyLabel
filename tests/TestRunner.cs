@@ -848,6 +848,39 @@ internal static class TestRunner
         Check(fromAuto.Elements[0].Box.Width > 0 && fromAuto.Elements[0].Box.Height > 0,
             "free from auto has box", fromAuto.Elements[0].Box.ToString());
 
+        // ---- 资产标签场景：Text/Barcode/Qr 全空，仅 Fields 有值，靠自由排版出内容 ----
+        var assetContent = new LabelContent
+        {
+            Text = "",
+            ShowBarcode = false,
+            ShowQr = false,
+            Tokens = new Dictionary<string, string>
+            {
+                { "编号", "0000000001" },
+                { "名称", "笔记本电脑" },
+                { "部门", "综合办公室" },
+                { "卡片编号", "0000000001" },
+                { "资产名称", "笔记本电脑" }
+            }
+        };
+        var assetLayout = new FreeLayout();
+        assetLayout.Elements.Add(FreeText("行1", 1, 1, 20, 4, "{编号::}", 0, TextAlign.Left));
+        assetLayout.Elements.Add(FreeText("行2", 1, 5, 20, 4, "{名称::}", 0, TextAlign.Left));
+        assetLayout.Elements.Add(FreeText("行3", 1, 9, 20, 4, "{部门::}", 0, TextAlign.Left));
+        assetLayout.Elements.Add(new FreeElement
+        {
+            Kind = FreeElementKind.Qr,
+            Name = "二维码",
+            Box = new RectangleF(22, 2, 10, 10),
+            Content = "{卡片编号}-{资产名称}"
+        });
+        using (RenderedLabel rendered = LabelRenderer.Render(spec, assetContent,
+                   new RenderOptions { Dpi = 203, FreeLayout = assetLayout }))
+        {
+            Check(InkRect(rendered.Bitmap).Width > 0, "free asset label has ink without text/barcode/qr",
+                InkRect(rendered.Bitmap).ToString());
+        }
+
         // ---- 多文字块 + 一维码 + 二维码 ----
         var layout = new FreeLayout();
         layout.Elements.Add(FreeText("品名", 1, 1, 40, 8, "精品红茶 · 特级", 4.2, TextAlign.Left));

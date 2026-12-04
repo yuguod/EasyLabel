@@ -107,7 +107,7 @@ namespace EasyLabel.UI
             refresh.Click += (s, e) => RefreshPrinterList();
             printerRow.Controls.Add(_printerCombo);
             printerRow.Controls.Add(refresh);
-            UiKit.AddRow(table, 1, "打印队列", printerRow);
+            UiKit.AddRow(table, 1, "打印队列", printerRow, fill: true);
 
             var netRow = new Panel { Height = 32, Dock = DockStyle.Fill };
             _networkHost = UiKit.TextBox(false, 28);
@@ -134,7 +134,7 @@ namespace EasyLabel.UI
             netRow.Controls.Add(_networkHost);
             netRow.Controls.Add(portLabel);
             netRow.Controls.Add(_networkPort);
-            UiKit.AddRow(table, 2, "网络地址", netRow);
+            UiKit.AddRow(table, 2, "网络地址", netRow, fill: true);
 
             _printerHint = Theme.Label("", 8.4f, Theme.Muted);
             _printerHint.AutoSize = false;
@@ -173,7 +173,6 @@ namespace EasyLabel.UI
             var table = UiKit.FormTable(7);
 
             _dpiCombo = UiKit.Combo();
-            _dpiCombo.Width = 168;
             _dpiCombo.Items.AddRange(new object[] { "203 dpi（8 点/mm）", "300 dpi（12 点/mm）", "600 dpi（24 点/mm）" });
             _dpiCombo.SelectedIndexChanged += (s, e) =>
             {
@@ -187,7 +186,7 @@ namespace EasyLabel.UI
                 UpdateSinglePreview();
                 UpdateBatchPreview();
             };
-            UiKit.AddRow(table, 0, "打印分辨率", _dpiCombo);
+            UiKit.AddRow(table, 0, "打印分辨率", _dpiCombo, fill: true);
 
             _darkness = UiKit.Numeric(-30, 30, 0);
             _darkness.ValueChanged += (s, e) => UpdatePrinterStatus();
@@ -197,17 +196,15 @@ namespace EasyLabel.UI
             UiKit.AddRow(table, 2, "速度 ips", _speed);
 
             _mediaCombo = UiKit.Combo();
-            _mediaCombo.Width = 178;
             _mediaCombo.Items.AddRange(new object[] { "间隙纸 / 标签纸（推荐）", "连续纸" });
             _mediaCombo.SelectedIndex = 0;
-            UiKit.AddRow(table, 3, "介质类型", _mediaCombo);
+            UiKit.AddRow(table, 3, "介质类型", _mediaCombo, fill: true);
 
             var defaultLabel = UiKit.Combo();
-            defaultLabel.Width = 178;
             FillLabelSizeCombo(defaultLabel, _settings.GetLabelSpec());
             defaultLabel.SelectedIndexChanged += (s, e) => OnLabelSizeComboChanged(defaultLabel, delegate { });
             _defaultLabelCombo = defaultLabel;
-            UiKit.AddRow(table, 4, "默认规格", _defaultLabelCombo);
+            UiKit.AddRow(table, 4, "默认规格", _defaultLabelCombo, fill: true);
 
             var hint = Theme.Label("浓度建议先保持 0；偏浅/偏深时再微调。测试页外框可用于核对 DPI 是否选对。", 8.4f, Theme.Muted);
             hint.AutoSize = false;

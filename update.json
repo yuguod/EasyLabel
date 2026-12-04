@@ -1,9 +1,9 @@
 {
-    "version":  "1.14.1",
+    "version":  "1.15.0",
     "releaseDate":  "2026-12-04",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.14.1/EasyLabel-1.14.1-update.zip",
-    "sha256":  "f1a04fb0bca36d897b4ba43196ece6aaaef1b99da76edadd62c484b89ba064df",
-    "size":  2262563,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.0/EasyLabel-1.15.0-update.zip",
+    "sha256":  "75d3692c8d921023d18311f152c2f29dc42a605765b8624348feef798295f2ab",
+    "size":  2264471,
     "mandatory":  false,
-    "notes":  "v1.14.1\n\n· 修复批量打印点“清空”时报错“索引0没有值”：清空数据集合前先解除 DataGridView 绑定，避免访问失效行。\n· 新增“表头: 值”成对打印：自定义字段在自由排版里写 {字段名::}（如 {资产名称::}）即可输出“资产名称: 该行值”，表头固定、值成为序列内容；“插入占位符”菜单里每个字段同时列出纯值和成对两种写法。"
+    "notes":  "v1.15.0\n\n· 新增“资产标签”模块：导入后点批量页工具栏“资产标签…”，选三列作三行文字（打印成“表头: 值”）、另选两列拼成二维码，一键生成“左三行文字 + 右二维码”的标签布局。\n· 修复“打印机设置”模块显示问题：打印队列、网络地址、打印分辨率等下拉框此前在部分环境下宽度异常（显示不全/乱码），已改为自适应撑满整行。"
 }
