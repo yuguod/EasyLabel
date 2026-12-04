@@ -1238,12 +1238,20 @@ namespace EasyLabel.UI
                     foreach (var pair in added)
                     {
                         string key = pair.Key;
-                        string token = "{" + key + "}";
                         string sample = pair.Value ?? "";
                         if (sample.Length > 18) sample = sample.Substring(0, 18) + "…";
-                        var item = new ToolStripMenuItem(token + "　" + sample) { Tag = token };
+
+                        var item = new ToolStripMenuItem("{" + key + "}　" + sample) { Tag = "{" + key + "}" };
                         item.Click += (s, e) => InsertToken(Convert.ToString(((ToolStripMenuItem)s).Tag));
                         menu.Items.Add(item);
+
+                        // 「表头: 值」成对：表头固定，值成为序列内容。
+                        var pairItem = new ToolStripMenuItem("{" + key + "::}　" + key + ": " + sample)
+                        {
+                            Tag = "{" + key + "::}"
+                        };
+                        pairItem.Click += (s, e) => InsertToken(Convert.ToString(((ToolStripMenuItem)s).Tag));
+                        menu.Items.Add(pairItem);
                     }
                 }
             }

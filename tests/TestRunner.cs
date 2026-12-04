@@ -820,6 +820,10 @@ internal static class TestRunner
         Check(LabelTokens.Expand("资产：{资产名称} 编号：{卡片编号} 部门：{使用部门}", fieldContent, now) ==
               "资产：笔记本电脑 编号：0000000001 部门：综合办公室",
             "free tokens imported fields", LabelTokens.Expand("资产：{资产名称} 编号：{卡片编号}", fieldContent, now));
+        Check(LabelTokens.Expand("{资产名称::}", fieldContent, now) == "资产名称: 笔记本电脑",
+            "free tokens header-value pair", LabelTokens.Expand("{资产名称::}", fieldContent, now));
+        Check(LabelTokens.Expand("{卡片编号::} / {使用部门::}", fieldContent, now) == "卡片编号: 0000000001 / 使用部门: 综合办公室",
+            "free tokens header-value multi", LabelTokens.Expand("{卡片编号::} / {使用部门::}", fieldContent, now));
         Check(LabelTokens.Expand("{unknown}", content, now) == "{unknown}", "free tokens unknown kept", "");
         Check(LabelTokens.Expand("没有占位符", content, now) == "没有占位符", "free tokens plain text", "");
         Check(LabelTokens.UnknownTokens("{text} {nope}", content).Count == 1, "free tokens unknown list",

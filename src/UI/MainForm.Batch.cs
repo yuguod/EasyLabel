@@ -545,7 +545,13 @@ namespace EasyLabel.UI
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 if (dialog.Values == null || dialog.Values.Count == 0) return;
 
-                if (dialog.ClearExisting) _batchRows.Clear();
+                if (dialog.ClearExisting)
+                {
+                    // 先解除绑定再清空集合，避免 DataGridView 访问失效行报「索引0没有值」。
+                    _batchLoading = true;
+                    try { _batchGrid.DataSource = null; _batchBinding = null; _batchRows.Clear(); }
+                    finally { _batchLoading = false; }
+                }
 
                 bool barcode = _batchBarcodeEnabled != null && _batchBarcodeEnabled.Checked;
                 bool qr = _batchQrEnabled != null && _batchQrEnabled.Checked;
@@ -878,7 +884,20 @@ namespace EasyLabel.UI
             if (_batchRows.Count == 0) return;
             if (MessageBox.Show(this, "确定清空当前批量数据？", "清空", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
-            _batchRows.Clear();
+            // 必须先解除 DataGridView 的数据绑定，再清空集合。
+            // 若反过来先 Clear 集合，DataGridView 仍绑着旧 BindingList，paint/刷新时
+            // 会经 CurrencyManager.get_Item 访问失效行，抛出「索引0没有值」。
+            _batchLoading = true;
+            try
+            {
+                _batchGrid.DataSource = null;
+                _batchBinding = null;
+                _batchRows.Clear();
+            }
+            finally
+            {
+                _batchLoading = false;
+            }
             BindBatchRows();
             UpdateBatchSummary();
             UpdateBatchPreview();

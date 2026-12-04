@@ -313,12 +313,14 @@ namespace EasyLabel.Core
     /// </summary>
     public static class LabelTokens
     {
+        // 「字段名::」表示“表头: 值”成对输出（如 {资产名称::} → 资产名称: 打印机A），
+        // 普通「字段名」仍是纯值（{资产名称} → 打印机A）。
         private static readonly Regex Pattern =
-            new Regex(@"\{([A-Za-z0-9_\u4e00-\u9fa5]+)\}", RegexOptions.Compiled);
+            new Regex(@"\{([A-Za-z0-9_\u4e00-\u9fa5]+)(::)?\}", RegexOptions.Compiled);
 
         /// <summary>占位符说明，界面提示直接用这一句。</summary>
         public const string HelpText =
-            "可插入 {text} {barcode} {qr} {date} {time} {row}；不认识的占位符原样显示。";
+            "可插入 {text} {barcode} {qr} {date} {time} {row}；字段用 {字段名} 取值，{字段名::} 输出“表头: 值”。";
 
         /// <summary>界面“插入占位符”菜单用：占位符 → 说明（顺序即菜单顺序）。</summary>
         public static KeyValuePair<string, string>[] Palette()
@@ -354,16 +356,25 @@ namespace EasyLabel.Core
             return Pattern.Replace(pattern, delegate(Match match)
             {
                 string key = match.Groups[1].Value;
+                bool withHeader = match.Groups[2].Success;
                 string value;
-                if (TryResolve(key, text, barcode, qr, extras, now, out value)) return value;
+                bool fromExtras;
+                if (TryResolve(key, text, barcode, qr, extras, now, out value, out fromExtras))
+                {
+                    // 「表头: 值」成对：仅对导入的自定义字段生效，表头名固定，值成为该行的序列内容。
+                    if (withHeader && fromExtras)
+                        return key + ": " + value;
+                    return value;
+                }
                 return match.Value;
             });
         }
 
         private static bool TryResolve(string key, string text, string barcode, string qr,
-            IDictionary<string, string> extras, DateTime now, out string value)
+            IDictionary<string, string> extras, DateTime now, out string value, out bool fromExtras)
         {
             value = null;
+            fromExtras = false;
             string k = key.ToLowerInvariant();
             switch (k)
             {
@@ -432,6 +443,7 @@ namespace EasyLabel.Core
                 if (extras.TryGetValue(k, out extra))
                 {
                     value = extra ?? "";
+                    fromExtras = true;
                     return true;
                 }
             }
