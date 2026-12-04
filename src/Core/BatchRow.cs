@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text;
 
@@ -90,6 +91,7 @@ namespace EasyLabel.Core
         private string _text;
         private string _barcode;
         private string _qr;
+        private Dictionary<string, string> _fields;
         private string _status;
         private string _error;
         private bool _isValid;
@@ -120,6 +122,16 @@ namespace EasyLabel.Core
             set { if (_qr != value) { _qr = value; Raise("Qr"); } }
         }
 
+        /// <summary>
+        /// 导入的额外字段。键是字段名（小写，例如“卡片编号”“资产名称”），
+        /// 值是该行的内容。自由排版文本块里用 {卡片编号} 这类占位符引用。
+        /// </summary>
+        public Dictionary<string, string> Fields
+        {
+            get { return _fields; }
+            set { _fields = value ?? new Dictionary<string, string>(); }
+        }
+
         public string Status
         {
             get { return _status; }
@@ -144,6 +156,7 @@ namespace EasyLabel.Core
             _text = "";
             _barcode = "";
             _qr = "";
+            _fields = new Dictionary<string, string>();
             _status = "待打印";
             _error = "";
             _isValid = true;
@@ -167,6 +180,23 @@ namespace EasyLabel.Core
         {
             string barcode = EffectiveBarcode(options);
             string qr = EffectiveQr(options);
+            var tokens = new Dictionary<string, string>
+            {
+                { "row", RowNumber.ToString() },
+                { "行号", RowNumber.ToString() }
+            };
+            if (Fields != null)
+            {
+                foreach (var pair in Fields)
+                {
+                    if (string.IsNullOrEmpty(pair.Key)) continue;
+                    string key = pair.Key.ToLowerInvariant();
+                    if (!tokens.ContainsKey(key)) tokens[key] = pair.Value ?? "";
+                    // 保留原始写法，方便 {卡片编号} 这类中文占位符也能命中。
+                    if (!tokens.ContainsKey(pair.Key)) tokens[pair.Key] = pair.Value ?? "";
+                }
+            }
+
             return new LabelContent
             {
                 Text = Text ?? "",
@@ -177,12 +207,8 @@ namespace EasyLabel.Core
                 ShowQr = options.QrEnabled && qr.Length > 0,
                 QrValue = qr,
                 UseTextForQr = false,
-                // 自由排版里可以用 {row} 打上行号。
-                Tokens = new System.Collections.Generic.Dictionary<string, string>
-                {
-                    { "row", RowNumber.ToString() },
-                    { "行号", RowNumber.ToString() }
-                }
+                // 自由排版里可以用 {row} 打上行号，也可以用 {字段名} 引用导入的任意字段。
+                Tokens = tokens
             };
         }
 

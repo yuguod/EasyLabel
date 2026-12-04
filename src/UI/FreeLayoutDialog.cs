@@ -45,6 +45,8 @@ namespace EasyLabel.UI
         private Button _layerDown;
         private Button _tokenBtn;
         private Button _marginToggle;
+        private Button _addBarcodeTool;
+        private Button _addQrTool;
         private ToolTip _tips;
         private readonly List<Control> _selectionOnly = new List<Control>();
         private DateTime _lastNumberUndo = DateTime.MinValue;
@@ -109,7 +111,7 @@ namespace EasyLabel.UI
             };
             _canvas.SetMargins(MarginLeftMm, MarginTopMm, MarginRightMm, MarginBottomMm);
             _canvas.SelectionChanged += (s, e) => { SyncFromCanvas(); };
-            _canvas.LayoutChanged += (s, e) => { UpdateListItem(); SyncNumbers(); };
+            _canvas.LayoutChanged += (s, e) => { UpdateListItem(); SyncNumbers(); UpdateAddButtons(); };
             _canvas.StatusChanged += (s, e) => { if (_status != null) _status.Text = _canvas.GetStatusText(); };
             _canvas.ElementActivated += (s, e) => { EditContent(); };
             _tips.SetToolTip(_canvas,
@@ -487,8 +489,12 @@ namespace EasyLabel.UI
 
             bar.Controls.Add(ToolButton("+ 文字", 74, "+ 一个文字块（内容支持占位符）",
                 (s, e) => AddElement(FreeElementKind.Text)));
-            bar.Controls.Add(ToolButton("+ 一维码", 84, "+ 一个一维码", (s, e) => AddElement(FreeElementKind.Barcode)));
-            bar.Controls.Add(ToolButton("+ 二维码", 84, "+ 一个二维码", (s, e) => AddElement(FreeElementKind.Qr)));
+            _addBarcodeTool = ToolButton("+ 一维码", 84, "+ 一个一维码（一张标签最多一个）",
+                (s, e) => AddElement(FreeElementKind.Barcode));
+            bar.Controls.Add(_addBarcodeTool);
+            _addQrTool = ToolButton("+ 二维码", 84, "+ 一个二维码（一张标签最多一个）",
+                (s, e) => AddElement(FreeElementKind.Qr));
+            bar.Controls.Add(_addQrTool);
             bar.Controls.Add(ToolSeparator());
 
             bar.Controls.Add(_duplicateTool = ToolButton("复制", 56, "复制选中元素（Ctrl+D）", (s, e) => DuplicateSelected()));
@@ -976,11 +982,21 @@ namespace EasyLabel.UI
                 SyncNumbers();
                 _hint.Text = isText
                     ? "支持占位符，点上方“插入占位符”挑一个。"
-                    : "同一种码可放多个，内容各自独立，也可引用 {text}。";
+                    : "一张标签最多一个" + FreeLayout.KindName(element.Kind) + "。";
             }
             finally { _syncing = false; }
 
+            UpdateAddButtons();
             if (_status != null) _status.Text = _canvas.GetStatusText();
+        }
+
+        /// <summary>一维码/二维码各最多一个：已有就灰掉对应“+”按钮。</summary>
+        private void UpdateAddButtons()
+        {
+            bool hasBarcode = LayoutResult != null && LayoutResult.CountOf(FreeElementKind.Barcode) >= 1;
+            bool hasQr = LayoutResult != null && LayoutResult.CountOf(FreeElementKind.Qr) >= 1;
+            SetEnabledLook(_addBarcodeTool, !hasBarcode);
+            SetEnabledLook(_addQrTool, !hasQr);
         }
 
         private void SyncNumbers()
@@ -1058,13 +1074,20 @@ namespace EasyLabel.UI
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            // 一维码、二维码一张标签最多各一个；文字块不受限。
+            if (kind != FreeElementKind.Text && LayoutResult.CountOf(kind) >= 1)
+            {
+                MessageBox.Show(this, "一张标签最多一个" + FreeLayout.KindName(kind) + "。\r\n" +
+                                      "如果要多放内容，请用文字块（内容可写 {barcode} / {qr} 引用）。",
+                    "自由排版", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
 
             _canvas.PushUndo();
-            int same = LayoutResult.CountOf(kind);
             var element = new FreeElement
             {
                 Kind = kind,
-                Name = FreeLayout.KindName(kind) + (same + 1),
+                Name = FreeLayout.KindName(kind),
                 Content = kind == FreeElementKind.Text ? "{text}"
                     : (kind == FreeElementKind.Barcode ? "{barcode}" : "{qr}"),
                 Box = FreeLayout.DefaultBox(_spec, kind, LayoutResult.Elements.Count)
@@ -1087,6 +1110,13 @@ namespace EasyLabel.UI
             {
                 MessageBox.Show(this, "最多放 " + FreeLayout.MaxElements + " 个元素，已经满了。", "自由排版",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            // 码类元素不能复制出第二个。
+            if (element.Kind != FreeElementKind.Text && LayoutResult.CountOf(element.Kind) >= 1)
+            {
+                MessageBox.Show(this, "一张标签最多一个" + FreeLayout.KindName(element.Kind) + "，无法复制。",
+                    "自由排版", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             _canvas.PushUndo();
@@ -1184,6 +1214,38 @@ namespace EasyLabel.UI
                 var item = new ToolStripMenuItem(pair.Key + "　" + pair.Value) { Tag = pair.Key };
                 item.Click += (s, e) => InsertToken(Convert.ToString(((ToolStripMenuItem)s).Tag));
                 menu.Items.Add(item);
+            }
+
+            // 导入的额外字段（如 {卡片编号}）也列出来，方便直接点选。
+            var extras = _content == null ? null : _content.Tokens;
+            if (extras != null && extras.Count > 0)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string builtIn in new[] { "row", "行号" }) seen.Add(builtIn);
+                var added = new List<KeyValuePair<string, string>>();
+                foreach (var pair in extras)
+                {
+                    if (string.IsNullOrWhiteSpace(pair.Key)) continue;
+                    if (seen.Contains(pair.Key)) continue;
+                    seen.Add(pair.Key);
+                    added.Add(pair);
+                }
+                if (added.Count > 0)
+                {
+                    menu.Items.Add(new ToolStripSeparator());
+                    var head = new ToolStripMenuItem("字段（本行数据）") { Enabled = false };
+                    menu.Items.Add(head);
+                    foreach (var pair in added)
+                    {
+                        string key = pair.Key;
+                        string token = "{" + key + "}";
+                        string sample = pair.Value ?? "";
+                        if (sample.Length > 18) sample = sample.Substring(0, 18) + "…";
+                        var item = new ToolStripMenuItem(token + "　" + sample) { Tag = token };
+                        item.Click += (s, e) => InsertToken(Convert.ToString(((ToolStripMenuItem)s).Tag));
+                        menu.Items.Add(item);
+                    }
+                }
             }
             menu.Show(_tokenBtn, new Point(0, _tokenBtn.Height));
         }

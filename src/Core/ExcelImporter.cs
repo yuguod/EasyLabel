@@ -36,6 +36,41 @@ namespace EasyLabel.Core
             }
             return "第 " + (index + 1) + " 列";
         }
+
+        /// <summary>取指定标题行（0 起）第 index 列的列名；无标题行时退回“第 N 列”。</summary>
+        public string ColumnNameAt(int index, int headerRow)
+        {
+            if (headerRow >= 0 && headerRow < Rows.Count && index < Rows[headerRow].Length)
+            {
+                string v = (Rows[headerRow][index] ?? "").Trim();
+                if (v.Length > 0) return v;
+            }
+            return "第 " + (index + 1) + " 列";
+        }
+
+        /// <summary>
+        /// 自动猜测标题行（0 起）：扫描前若干行，找第一个“单元格数足够多且大多非空”的行；
+        /// 找不到返回 -1 表示没有标题行。
+        /// </summary>
+        public int GuessHeaderRow(int maxScan = 6)
+        {
+            if (Rows.Count < 2) return -1;
+            int cols = ColumnCount;
+            int scan = Math.Min(maxScan, Rows.Count - 1);
+            for (int r = 0; r < scan; r++)
+            {
+                string[] row = Rows[r];
+                if (row == null) continue;
+                int nonEmpty = 0;
+                int limit = Math.Min(cols, row.Length);
+                for (int c = 0; c < limit; c++)
+                    if (!string.IsNullOrWhiteSpace(row[c])) nonEmpty++;
+                // 至少 2 个非空，且该行下面还有数据行
+                if (nonEmpty >= 2 && r + 1 < Rows.Count)
+                    return r;
+            }
+            return -1;
+        }
     }
 
     public sealed class WorkbookData
