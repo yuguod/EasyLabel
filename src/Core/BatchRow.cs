@@ -219,7 +219,17 @@ namespace EasyLabel.Core
             string barcode = EffectiveBarcode(options);
             string qr = EffectiveQr(options);
 
-            if (text.Length == 0 && barcode.Length == 0 && qr.Length == 0)
+            bool hasField = false;
+            if (Fields != null)
+            {
+                foreach (var pair in Fields)
+                {
+                    if (!string.IsNullOrWhiteSpace(pair.Value)) { hasField = true; break; }
+                }
+            }
+            // 资产标签等场景下内容在自定义字段里（自由排版用 {字段名} 引用），
+            // 此时即使文本/一维码/二维码为空也不算「没有可打印内容」。
+            if (text.Length == 0 && barcode.Length == 0 && qr.Length == 0 && !hasField)
                 errors.Append("没有可打印内容");
 
             if (options.BarcodeEnabled && barcode.Length > 0)

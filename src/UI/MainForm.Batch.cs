@@ -14,6 +14,9 @@ namespace EasyLabel.UI
 {
     public sealed partial class MainForm
     {
+        /// <summary>动态字段列的 DataPropertyName 前缀，用于在 CellFormatting 里识别并回填值。</summary>
+        private const string FieldColumnPrefix = "__field__";
+
         private DataGridView _batchGrid;
         private BindingList<BatchRow> _batchBinding;
         private List<BatchRow> _batchRows = new List<BatchRow>();
@@ -160,7 +163,8 @@ namespace EasyLabel.UI
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
                 string prop = _batchGrid.Columns[e.ColumnIndex].DataPropertyName;
-                if (prop == "Text" || prop == "Barcode" || prop == "Qr")
+                if (prop == "Text" || prop == "Barcode" || prop == "Qr" ||
+                    (prop != null && prop.StartsWith(FieldColumnPrefix, StringComparison.Ordinal)))
                     e.ToolTipText = Convert.ToString(_batchGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value);
             };
             _batchGrid.DataError += (s, e) =>
@@ -536,7 +540,20 @@ namespace EasyLabel.UI
 
         private void FormatBatchCell(DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || _batchGrid.Columns[e.ColumnIndex].DataPropertyName != "Status") return;
+            if (e.RowIndex < 0) return;
+            string prop = _batchGrid.Columns[e.ColumnIndex].DataPropertyName;
+            // 自定义字段列：值存在 BatchRow.Fields 字典里，这里手动填到单元格。
+            if (prop != null && prop.StartsWith(FieldColumnPrefix, StringComparison.Ordinal))
+            {
+                string key = prop.Substring(FieldColumnPrefix.Length);
+                var row = _batchGrid.Rows[e.RowIndex].DataBoundItem as BatchRow;
+                if (row != null && row.Fields != null && row.Fields.TryGetValue(key, out string v))
+                    e.Value = v;
+                else
+                    e.Value = "";
+                return;
+            }
+            if (prop != "Status") return;
             string status = Convert.ToString(e.Value);
             if (status == "有误") e.CellStyle.ForeColor = Theme.Error;
             else if (status == "已发送") e.CellStyle.ForeColor = Theme.Success;
@@ -908,10 +925,65 @@ namespace EasyLabel.UI
             }
         }
 
+        /// <summary>
+        /// 根据导入行里的自定义字段，动态在「状态」列前追加字段列。
+        /// 字段列固定宽度，字段多时表格整体超宽 → 自动出现横向滚动条，
+        /// 方便资产标签等场景下查看每行的字段内容。
+        /// </summary>
+        private void RebuildFieldColumns()
+        {
+            if (_batchGrid == null) return;
+
+            // 先移除旧字段列（从后往前避免索引错位）。
+            for (int i = _batchGrid.Columns.Count - 1; i >= 0; i--)
+            {
+                string prop = _batchGrid.Columns[i].DataPropertyName;
+                if (prop != null && prop.StartsWith(FieldColumnPrefix, StringComparison.Ordinal))
+                    _batchGrid.Columns.RemoveAt(i);
+            }
+
+            // 收集字段名（按首次出现顺序），跳过与固定列冲突的保留名。
+            var fields = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (BatchRow row in _batchRows)
+            {
+                if (row.Fields == null) continue;
+                foreach (var pair in row.Fields)
+                {
+                    if (string.IsNullOrWhiteSpace(pair.Key)) continue;
+                    if (!seen.Add(pair.Key)) continue;
+                    fields.Add(pair.Key);
+                }
+            }
+            if (fields.Count == 0) return;
+
+            // 「状态」列始终排最后，字段列插到它前面。
+            int insertIndex = _batchGrid.Columns.Count;
+            for (int i = 0; i < _batchGrid.Columns.Count; i++)
+            {
+                if (_batchGrid.Columns[i].DataPropertyName == "Status") { insertIndex = i; break; }
+            }
+
+            foreach (string name in fields)
+            {
+                var col = new DataGridViewTextBoxColumn
+                {
+                    HeaderText = name,
+                    DataPropertyName = FieldColumnPrefix + name,
+                    Width = Theme.S(130),
+                    ReadOnly = true,
+                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+                    SortMode = DataGridViewColumnSortMode.NotSortable
+                };
+                _batchGrid.Columns.Insert(insertIndex++, col);
+            }
+        }
+
         private void ApplyImportedRows(List<BatchRow> rows, string fileName)
         {
             _batchRows = rows ?? new List<BatchRow>();
             BindBatchRows();
+            RebuildFieldColumns();
 
             bool hasBarcode = false, hasQr = false;
             foreach (BatchRow row in _batchRows)
