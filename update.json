@@ -2,8 +2,8 @@
     "version":  "1.15.5",
     "releaseDate":  "2026-12-04",
     "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.5/EasyLabel-1.15.5-update.zip",
-    "sha256":  "",
-    "size":  0,
+    "sha256":  "1ffa993fbe2b57a07228280ca4d99e093b32a3c21abb60723b55e82110c173f4",
+    "size":  2265815,
     "mandatory":  false,
     "notes":  "v1.15.5\n\n· 修复打印偏移补偿：改用 ZPL ^LS/^LT 指令整幅移动，向左上偏移不再裁剪内容，解决 ZT610R 等打印机打印位置靠右下的问题。"
 }
