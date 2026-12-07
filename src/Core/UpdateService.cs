@@ -88,6 +88,29 @@ namespace EasyLabel.Core
         /// <summary>默认地址不可用时的备用清单（仅在用户没自定义地址时尝试）。</summary>
         public const string FallbackFeedUrl = "https://raw.githubusercontent.com/yuguod/EasyLabel/main/update.json";
 
+        /// <summary>
+        /// GitHub 加速前缀：直连 api.github.com / raw.githubusercontent.com / github.com 附件失败时，
+        /// 把完整地址拼到这些前缀后面走国内可达的镜像节点。只用于 GitHub 系地址，内网自建清单不套用。
+        /// </summary>
+        private static readonly string[] GitHubProxyPrefixes =
+        {
+            "https://ghproxy.net/",
+            "https://mirror.ghproxy.com/",
+            "https://gh-proxy.com/",
+            "https://ghps.cc/"
+        };
+
+        /// <summary>
+        /// jsDelivr CDN 上的仓库内 update.json（只覆盖“仓库文件”，不覆盖 Release 附件）。
+        /// 直连 raw.githubusercontent.com 与各加速节点都不通时的最后兜底。
+        /// </summary>
+        private static readonly string[] JsdDelivrFeedUrls =
+        {
+            "https://cdn.jsdelivr.net/gh/yuguod/EasyLabel@main/update.json",
+            "https://fastly.jsdelivr.net/gh/yuguod/EasyLabel@main/update.json",
+            "https://gcore.jsdelivr.net/gh/yuguod/EasyLabel@main/update.json"
+        };
+
         private static readonly Regex GitHubPagePattern = new Regex(
             @"^https?://(?:www\.)?github\.com/(?<owner>[^/]+)/(?<repo>[^/?#]+)(?:/releases(?:/(?:tag|download)/(?<tag>[^/?#]+))?.*)?$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -165,6 +188,71 @@ namespace EasyLabel.Core
                    url.IndexOf("api.github.com/repos/", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        /// <summary>地址是不是 GitHub 系（api / raw / 附件都算），决定能否套加速节点。</summary>
+        public static bool IsGitHubUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return false;
+            string text = url.ToLowerInvariant();
+            return text.IndexOf("github.com/", StringComparison.Ordinal) >= 0 ||
+                   text.IndexOf("githubusercontent.com/", StringComparison.Ordinal) >= 0 ||
+                   text.IndexOf("githubassets.com/", StringComparison.Ordinal) >= 0;
+        }
+
+        /// <summary>
+        /// 按优先级生成“要去请求的清单地址”候选：直连优先，GitHub 系地址随后追加加速节点版本，
+        /// 默认配置下再补 jsDelivr 兜底。内网自建地址只尝试自身，不套加速节点。
+        /// </summary>
+        public static List<string> FeedCandidates(string configured)
+        {
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<string> add = url =>
+            {
+                url = (url ?? "").Trim();
+                if (url.Length > 0 && seen.Add(url)) list.Add(url);
+            };
+
+            bool custom = !string.IsNullOrWhiteSpace(configured);
+            add(ResolveFeedUrl(configured));
+
+            if (!custom)
+            {
+                // 没自定义地址时：GitHub API → raw 清单 → jsDelivr 兜底。
+                add(DefaultFeedUrl);
+                add(FallbackFeedUrl);
+                foreach (string feed in JsdDelivrFeedUrls) add(feed);
+            }
+
+            // 对 GitHub 系地址追加加速节点版本（只加一次，避免双重前缀）。
+            var bases = list.ToArray();
+            foreach (string baseUrl in bases)
+            {
+                if (!IsGitHubUrl(baseUrl)) continue;
+                foreach (string prefix in GitHubProxyPrefixes) add(prefix + baseUrl);
+            }
+            return list;
+        }
+
+        /// <summary>下载地址候选：原地址优先，GitHub 附件再追加加速节点版本。</summary>
+        public static List<string> DownloadCandidates(string url)
+        {
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Action<string> add = u =>
+            {
+                u = (u ?? "").Trim();
+                if (u.Length > 0 && seen.Add(u)) list.Add(u);
+            };
+
+            string original = (url ?? "").Trim();
+            add(original);
+            if (IsGitHubUrl(original))
+            {
+                foreach (string prefix in GitHubProxyPrefixes) add(prefix + original);
+            }
+            return list;
+        }
+
         // ---------------------------------------------------------------- 版本比较
 
         /// <summary>按数字段比较版本号，支持 1.6、1.6.0、v1.6.0、1.6.0-beta 这类写法。</summary>
@@ -212,26 +300,23 @@ namespace EasyLabel.Core
 
         // ---------------------------------------------------------------- 检查更新
 
-        /// <summary>拉取并解析发布清单。</summary>
+        /// <summary>拉取并解析发布清单。直连优先，失败自动降级到加速节点 / 备用清单。</summary>
         public static UpdateCheckResult Check(string feedUrl)
         {
-            string url = ResolveFeedUrl(feedUrl);
-            UpdateCheckResult result = CheckUrl(url);
-            if (result.Success) return result;
-
-            // 没自定义地址时，默认的 Releases API 走不通就退回仓库里的 update.json：
-            // 国内网络下 api.github.com 与 raw.githubusercontent.com 的可达性经常一好一坏。
-            if (string.IsNullOrWhiteSpace(feedUrl) &&
-                !string.Equals(url, FallbackFeedUrl, StringComparison.OrdinalIgnoreCase))
+            List<string> candidates = FeedCandidates(feedUrl);
+            UpdateCheckResult last = null;
+            for (int i = 0; i < candidates.Count; i++)
             {
-                UpdateCheckResult fallback = CheckUrl(FallbackFeedUrl);
-                if (fallback.Success)
+                UpdateCheckResult result = CheckUrl(candidates[i]);
+                if (result.Success)
                 {
-                    fallback.UsedFallback = true;
-                    return fallback;
+                    // 命中的是备用清单或加速节点时置位，界面可据此提示“已通过镜像访问”。
+                    result.UsedFallback = i > 0;
+                    return result;
                 }
+                if (last == null) last = result;
             }
-            return result;
+            return last ?? new UpdateCheckResult { Error = "无法访问更新服务器。" };
         }
 
         private static UpdateCheckResult CheckUrl(string url)
@@ -428,7 +513,7 @@ namespace EasyLabel.Core
 
         /// <summary>
         /// 下载更新包到临时目录并校验 SHA-256。
-        /// progress 回调参数为百分比（0–100，未知总量时为 -1）与状态文字。
+        /// 直连失败时自动改用 GitHub 加速节点重试。progress 回调参数为百分比（0–100，未知总量时为 -1）与状态文字。
         /// </summary>
         public static UpdateDownloadResult Download(UpdateInfo info, Action<int, string> progress, CancellationToken token)
         {
@@ -445,9 +530,69 @@ namespace EasyLabel.Core
                 return result;
             }
 
+            List<string> candidates = DownloadCandidates(info.DownloadUrl);
+            string lastError = null;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (progress != null && i > 0)
+                    progress(-1, "直连下载失败，改用加速节点 " + i + "/" + (candidates.Count - 1) + "…");
+
+                string error;
+                bool canceled;
+                if (!DownloadOnce(candidates[i], zip, info, progress, token, out error, out canceled))
+                {
+                    if (canceled)
+                    {
+                        SafeDelete(zip);
+                        result.Canceled = true;
+                        result.Error = "已取消下载。";
+                        return result;
+                    }
+                    lastError = error;
+                    SafeDelete(zip);
+                    continue;
+                }
+
+                // 校验只做一次（下载成功后）；失败不换节点重下，直接报错（包本身坏了或被篡改）。
+                if (!string.IsNullOrEmpty(info.Sha256))
+                {
+                    if (progress != null) progress(100, "正在校验更新包…");
+                    string actual;
+                    try
+                    {
+                        actual = ComputeSha256(zip);
+                    }
+                    catch (Exception ex)
+                    {
+                        SafeDelete(zip);
+                        result.Error = "无法校验更新包：" + ex.Message;
+                        return result;
+                    }
+                    if (!string.Equals(actual, info.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        SafeDelete(zip);
+                        result.Error = "更新包校验失败，文件可能损坏或被篡改。\r\n期望：" + info.Sha256 + "\r\n实际：" + actual;
+                        return result;
+                    }
+                }
+
+                result.ZipPath = zip;
+                return result;
+            }
+
+            result.Error = lastError ?? "下载失败。";
+            return result;
+        }
+
+        /// <summary>从单个地址把更新包写到 zip；失败把原因写进 error，取消时置 canceled。</summary>
+        private static bool DownloadOnce(string url, string zip, UpdateInfo info,
+            Action<int, string> progress, CancellationToken token, out string error, out bool canceled)
+        {
+            error = null;
+            canceled = false;
             try
             {
-                var request = (HttpWebRequest)WebRequest.Create(info.DownloadUrl);
+                var request = (HttpWebRequest)WebRequest.Create(url);
                 request.UserAgent = UserAgent + "/" + AppInfo.Version;
                 request.Timeout = 30000;
                 request.ReadWriteTimeout = 60000;
@@ -458,8 +603,8 @@ namespace EasyLabel.Core
                 {
                     if (stream == null)
                     {
-                        result.Error = "服务器没有返回内容。";
-                        return result;
+                        error = "服务器没有返回内容。";
+                        return false;
                     }
                     long total = response.ContentLength;
                     if (total <= 0) total = info.Size;
@@ -492,51 +637,24 @@ namespace EasyLabel.Core
                         }
                     }
                 }
+                return true;
             }
             catch (OperationCanceledException)
             {
-                SafeDelete(zip);
-                result.Canceled = true;
-                result.Error = "已取消下载。";
-                return result;
+                canceled = true;
+                error = "已取消下载。";
+                return false;
             }
             catch (WebException ex)
             {
-                SafeDelete(zip);
-                result.Error = DescribeWebError(ex, info.DownloadUrl);
-                return result;
+                error = DescribeWebError(ex, url);
+                return false;
             }
             catch (Exception ex)
             {
-                SafeDelete(zip);
-                result.Error = "下载失败：" + ex.Message;
-                return result;
+                error = "下载失败：" + ex.Message;
+                return false;
             }
-
-            if (!string.IsNullOrEmpty(info.Sha256))
-            {
-                if (progress != null) progress(100, "正在校验更新包…");
-                string actual;
-                try
-                {
-                    actual = ComputeSha256(zip);
-                }
-                catch (Exception ex)
-                {
-                    SafeDelete(zip);
-                    result.Error = "无法校验更新包：" + ex.Message;
-                    return result;
-                }
-                if (!string.Equals(actual, info.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    SafeDelete(zip);
-                    result.Error = "更新包校验失败，文件可能损坏或被篡改。\r\n期望：" + info.Sha256 + "\r\n实际：" + actual;
-                    return result;
-                }
-            }
-
-            result.ZipPath = zip;
-            return result;
         }
 
         /// <summary>把更新包解压到临时目录，返回包含 EasyLabel.exe 的根目录。</summary>

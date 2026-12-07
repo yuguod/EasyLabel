@@ -349,7 +349,7 @@ namespace EasyLabel.UI
             table.AutoSize = true;
             table.AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
-            _autoCheckUpdate = UiKit.Check("启动时自动检查更新（每天最多一次）", _settings.AutoCheckUpdate);
+            _autoCheckUpdate = UiKit.Check("自动检查更新（运行期每 2 小时一次）", _settings.AutoCheckUpdate);
             _autoCheckUpdate.CheckedChanged += (s, e) =>
             {
                 if (_loadingUi) return;
@@ -358,7 +358,7 @@ namespace EasyLabel.UI
             table.Controls.Add(_autoCheckUpdate, 0, 0);
             table.SetColumnSpan(_autoCheckUpdate, 2);
 
-            _autoDownloadUpdate = UiKit.Check("发现新版本时自动下载，在左下角版本号处提示安装", _settings.AutoDownloadUpdate);
+            _autoDownloadUpdate = UiKit.Check("发现新版本时自动下载，下次启动自动安装（运行中仅提示）", _settings.AutoDownloadUpdate);
             _autoDownloadUpdate.CheckedChanged += (s, e) =>
             {
                 if (_loadingUi) return;
@@ -379,11 +379,12 @@ namespace EasyLabel.UI
 
             var hint = Theme.Label(
                 "留空即用默认地址：项目 Release 发布页（" + UpdateService.ReleasesUrl + "）。\r\n" +
-                "也可以直接填仓库主页、某个 Release 页面，或内网自建的 update.json 地址。",
+                "也可以直接填仓库主页、某个 Release 页面，或内网自建的 update.json 地址。\r\n" +
+                "GitHub 无法直连时会自动改走加速节点下载，无需手动配置。",
                 8.3f, Theme.Muted);
             hint.AutoSize = false;
             hint.Dock = DockStyle.Fill;
-            hint.MinimumSize = new Size(0, 44);
+            hint.MinimumSize = new Size(0, 58);
             hint.Margin = new Padding(0, 8, 0, 2);
             table.Controls.Add(hint, 0, 3);
             table.SetColumnSpan(hint, 2);

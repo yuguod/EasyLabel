@@ -91,9 +91,13 @@ namespace EasyLabel.UI
                             "，窗口=" + Width + "x" + Height);
                 // 上次在线更新留下的 .old 备份与旧临时包，趁启动清掉。
                 UpdateService.CleanupAfterUpdate();
-                // 先看有没有上次下载好的更新包；随后再静默检查有没有更新的版本。
-                RestorePendingUpdate();
-                StartBackgroundUpdateCheck();
+                // 先把上次下载好的更新包自动装上（装完会退出重启）；
+                // 没有待装的包才继续：开定时器，运行期每 2 小时静默检查一次更新。
+                if (!RestorePendingUpdate())
+                {
+                    StartAutoUpdateTimer();
+                    StartBackgroundUpdateCheck();
+                }
             };
             FormClosing += (s, e) =>
             {
@@ -105,6 +109,7 @@ namespace EasyLabel.UI
                 }
                 catch { }
                 _previewTimer.Dispose();
+                StopAutoUpdateTimer();
             };
         }
 

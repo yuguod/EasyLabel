@@ -1,9 +1,9 @@
 {
-    "version":  "1.15.6",
-    "releaseDate":  "2026-12-04",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.15.6/EasyLabel-1.15.6-update.zip",
-    "sha256":  "86c131893d6263cddb5fa1d12cb1179b4ae96d3f0519574f9b3b0b5e05864f49",
-    "size":  2439157,
+    "version":  "1.16.0",
+    "releaseDate":  "2026-12-07",
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.16.0/EasyLabel-1.16.0-update.zip",
+    "sha256":  "d40f7a647085027f7808eb3023f1b45bacd95d8e7aa5abd0a9a6d856046c0c19",
+    "size":  2440012,
     "mandatory":  false,
-    "notes":  "v1.15.6\n\n· 调大主界面 logo 图标（裁剪白边并放大），界面更清晰\n· 更新副标题文案，并精简左下角版本号显示（去掉“安装版”等字样）"
+    "notes":  "v1.16.0\n\n· 新增后台自动更新：运行期每 2 小时自动检测更新，发现新版本自动下载，下次启动时自动安装\n· 手动「检查更新」保持可用，可随时立即更新\n· GitHub 无法直连时自动改走加速节点下载，无需手动配置"
 }

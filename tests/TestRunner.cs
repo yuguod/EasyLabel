@@ -1906,6 +1906,7 @@ internal static class TestRunner
             "更新：发布说明里的 SHA-256 被采用", fromBody == null ? error : fromBody.Sha256);
 
         TestUpdateStaging();
+        TestUpdateNetworkFallback();
     }
 
     /// <summary>后台自动下载的暂存目录：按版本分开、能识别、清理时不误删 ready-*。</summary>
@@ -1935,6 +1936,59 @@ internal static class TestRunner
         string weirdName = Path.GetFileName(UpdateService.ReadyRoot("1.2/3"));
         Check(weirdName.IndexOf('/') < 0 && weirdName.IndexOf('\\') < 0 && weirdName.Contains("1.2_3"),
             "更新：暂存目录名过滤非法字符", weirdName);
+    }
+
+    /// <summary>GitHub 无法直连时的加速节点与备用清单候选。</summary>
+    private static void TestUpdateNetworkFallback()
+    {
+        // GitHub 系地址识别（决定能否套加速节点）
+        Check(UpdateService.IsGitHubUrl("https://api.github.com/repos/yuguod/EasyLabel/releases/latest"),
+            "更新：识别 GitHub API 地址", "");
+        Check(UpdateService.IsGitHubUrl("https://github.com/yuguod/EasyLabel/releases/download/v1/x.zip"),
+            "更新：识别 GitHub 附件地址", "");
+        Check(UpdateService.IsGitHubUrl("https://raw.githubusercontent.com/yuguod/EasyLabel/main/update.json"),
+            "更新：识别 raw 清单地址", "");
+        Check(!UpdateService.IsGitHubUrl("https://intranet.local/update.json"),
+            "更新：内网地址不当作 GitHub", "");
+
+        // 默认配置：直连优先，随后是备用清单、jsDelivr 兜底与各加速节点版本
+        List<string> feeds = UpdateService.FeedCandidates("");
+        Check(feeds.Count > 5, "更新：默认生成多个清单候选", feeds.Count.ToString());
+        Check(feeds.Count > 0 && feeds[0] == UpdateService.DefaultFeedUrl,
+            "更新：首选为默认 GitHub Release", feeds.Count > 0 ? feeds[0] : "");
+        Check(feeds.Contains(UpdateService.FallbackFeedUrl), "更新：候选包含 raw 备用清单", "");
+        bool hasProxy = false;
+        foreach (string u in feeds)
+            if (u.StartsWith("https://ghproxy.net/", StringComparison.OrdinalIgnoreCase)) { hasProxy = true; break; }
+        Check(hasProxy, "更新：候选包含加速节点版本", "");
+
+        // 不会叠加双重加速前缀
+        bool doublePrefix = false;
+        foreach (string u in feeds)
+            if (u.IndexOf("ghproxy.net/https://ghproxy.net", StringComparison.OrdinalIgnoreCase) >= 0) { doublePrefix = true; break; }
+        Check(!doublePrefix, "更新：不叠加双重加速前缀", "");
+
+        // 自定义 GitHub 地址：直连 + 加速节点，但不混入默认清单 / jsDelivr
+        List<string> custom = UpdateService.FeedCandidates("https://github.com/yuguod/EasyLabel");
+        Check(custom.Count >= 2, "更新：自定义 GitHub 地址也生成加速候选", custom.Count.ToString());
+        Check(custom.Count > 0 && custom[0].IndexOf("api.github.com", StringComparison.OrdinalIgnoreCase) >= 0,
+            "更新：自定义地址换算后直连优先", custom.Count > 0 ? custom[0] : "");
+        Check(!custom.Contains("https://cdn.jsdelivr.net/gh/yuguod/EasyLabel@main/update.json"),
+            "更新：自定义地址不混入 jsDelivr 兜底", "");
+
+        // 内网地址只试自身
+        List<string> intranet = UpdateService.FeedCandidates("https://intranet.local/update.json");
+        Check(intranet.Count == 1 && intranet[0] == "https://intranet.local/update.json",
+            "更新：内网清单只尝试自身", intranet.Count.ToString());
+
+        // 下载地址：GitHub 附件追加加速节点，内网附件只自身
+        List<string> downloads = UpdateService.DownloadCandidates(
+            "https://github.com/yuguod/EasyLabel/releases/download/v1.6.0/EasyLabel-update.zip");
+        Check(downloads.Count > 1, "更新：GitHub 附件生成加速下载候选", downloads.Count.ToString());
+        Check(downloads.Count > 0 && downloads[0].StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase),
+            "更新：下载直连优先", downloads.Count > 0 ? downloads[0] : "");
+        List<string> intranetDl = UpdateService.DownloadCandidates("https://intranet.local/pkg.zip");
+        Check(intranetDl.Count == 1, "更新：内网附件不套加速节点", intranetDl.Count.ToString());
     }
 
     private static void TestLabelary()

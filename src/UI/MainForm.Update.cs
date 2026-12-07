@@ -20,6 +20,9 @@ namespace EasyLabel.UI
         private bool _downloadingUpdate;
         private int _downloadPercent = -1;
 
+        /// <summary>运行期定时器：每 2 小时静默检查一次更新。</summary>
+        private System.Windows.Forms.Timer _autoUpdateTimer;
+
         // ---------------------------------------------------------------- 入口
 
         /// <summary>版本号点击：有已下载的包就直接装，否则打开更新窗口。</summary>
@@ -87,10 +90,11 @@ namespace EasyLabel.UI
         // ---------------------------------------------------------------- 启动：先把上次下载好的装上
 
         /// <summary>
-        /// 启动时检查上次是否留下了已下载的更新包：有就提示安装（用户选“否”则本次跳过，下次启动继续提醒）。
+        /// 启动时把上次下载好的更新包装上：后台自动更新模式下直接安装并重启，不再询问。
+        /// 返回 true 表示已安排替换并退出，调用方应停止后续启动逻辑（避免还在装又开始检查）。
         /// 同时清掉过期 / 失效的记录，避免版本号一直挂着“可安装”却点不动。
         /// </summary>
-        private void RestorePendingUpdate()
+        private bool RestorePendingUpdate()
         {
             string version = _settings.PendingUpdateVersion;
             string root = null;
@@ -102,23 +106,15 @@ namespace EasyLabel.UI
                     // 已经是这个版本（或更高）了，说明更新装好了，把残留清掉。
                     ClearPendingUpdate(true);
                     UpdateService.PruneStaged(AppInfo.Version);
-                    return;
+                    return false;
                 }
 
                 _pendingPackageRoot = root;
                 _availableVersion = version;
                 UpdateVersionLink();
-                SetStatus("新版本 v" + version + " 已下载，点击左下角版本号安装", false, true);
-                Logger.Info("发现上次下载的更新包 v" + version + "，等待安装");
-
-                string message = "已下载新版本 v" + version + "（当前 v" + AppInfo.Version + "）。\r\n\r\n" +
-                                 "现在安装并重启吗？\r\n选择“否”继续使用当前版本，下次启动时再提醒。";
-                if (MessageBox.Show(this, message, "安装更新", MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes)
-                {
-                    ApplyPendingUpdate();
-                }
-                return;
+                Logger.Info("发现上次下载的更新包 v" + version + "，自动安装");
+                SetStatus("正在自动更新到 v" + version + "…", false, false);
+                return ApplyPendingUpdate();
             }
 
             if (!string.IsNullOrEmpty(version))
@@ -127,12 +123,13 @@ namespace EasyLabel.UI
                 ClearPendingUpdate();
             }
             UpdateService.PruneStaged(AppInfo.Version);
+            return false;
         }
 
-        /// <summary>用已下载的包替换程序文件并退出，交给更新程序重启。</summary>
-        private void ApplyPendingUpdate()
+        /// <summary>用已下载的包替换程序文件并退出，交给更新程序重启。返回 true 表示已安排退出。</summary>
+        private bool ApplyPendingUpdate()
         {
-            if (string.IsNullOrEmpty(_pendingPackageRoot)) return;
+            if (string.IsNullOrEmpty(_pendingPackageRoot)) return false;
 
             string version = _settings.PendingUpdateVersion;
             string error;
@@ -147,13 +144,14 @@ namespace EasyLabel.UI
                 }
                 catch { }
                 Application.Exit();
-                return;
+                return true;
             }
 
-            // 替换失败时保留更新包：下次启动还会再提醒，也可手动重试。
+            // 替换失败时保留更新包：下次启动还会再自动装，也可手动重试。
             Logger.Error("安装已下载的更新失败：" + error);
             MessageBox.Show(this, "安装更新失败：\r\n\r\n" + error + "\r\n\r\n更新包会保留，下次启动可以再试。",
                 "安装更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
 
         private void ClearPendingUpdate(bool deleteFiles = false)
@@ -170,16 +168,33 @@ namespace EasyLabel.UI
 
         // ---------------------------------------------------------------- 后台检查 + 自动下载
 
+        /// <summary>启动运行期定时器：每 2 小时静默检查一次更新。</summary>
+        private void StartAutoUpdateTimer()
+        {
+            if (_autoUpdateTimer != null) return;
+            _autoUpdateTimer = new System.Windows.Forms.Timer { Interval = 2 * 60 * 60 * 1000 };
+            _autoUpdateTimer.Tick += (s, e) => StartBackgroundUpdateCheck();
+            _autoUpdateTimer.Start();
+        }
+
+        private void StopAutoUpdateTimer()
+        {
+            if (_autoUpdateTimer == null) return;
+            _autoUpdateTimer.Stop();
+            _autoUpdateTimer.Dispose();
+            _autoUpdateTimer = null;
+        }
+
         /// <summary>
-        /// 启动后静默检查更新：24 小时内只查一次。
-        /// 发现新版本后自动在后台下载、解压好，只在左下角版本号处提示安装，不弹窗打断操作。
+        /// 静默检查更新：运行期每 2 小时一次（启动时若已到点也查一次）。
+        /// 发现新版本后自动在后台下载、解压好，下次启动时自动安装；运行中只在左下角版本号处提示，不弹窗打断操作。
         /// </summary>
         private void StartBackgroundUpdateCheck()
         {
             if (!_settings.AutoCheckUpdate) return;
             if (!IsUpdateCheckDue()) return;
 
-            string feed = UpdateService.ResolveFeedUrl(_settings.UpdateFeedUrl);
+            string feed = _settings.UpdateFeedUrl;
             Task.Run(() => UpdateService.Check(feed)).ContinueWith(task =>
             {
                 UpdateCheckResult result = task.IsFaulted || task.IsCanceled ? null : task.Result;
@@ -303,6 +318,7 @@ namespace EasyLabel.UI
             Logger.Info("后台已准备好新版本 " + info.Version + "：" + result.Root);
         }
 
+        /// <summary>距上次检查是否已满 2 小时（运行期每 2 小时检测一次）。</summary>
         private bool IsUpdateCheckDue()
         {
             string last = _settings.LastUpdateCheck;
@@ -311,7 +327,7 @@ namespace EasyLabel.UI
             if (!DateTime.TryParseExact(last.Trim(), new[] { "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss" },
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
                 return true;
-            return (DateTime.Now - parsed).TotalHours >= 24;
+            return (DateTime.Now - parsed).TotalHours >= 2;
         }
 
         // ---------------------------------------------------------------- 版本号
