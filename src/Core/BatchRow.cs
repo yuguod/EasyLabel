@@ -235,13 +235,20 @@ namespace EasyLabel.Core
             if (options.BarcodeEnabled && barcode.Length > 0)
             {
                 string err = BarcodeFactory.ValidateBarcodeSyntax(barcode, options.BarcodeType);
-                if (err != null) errors.Append(err);
+                if (err != null)
+                {
+                    if (errors.Length > 0) errors.Append("；");
+                    errors.Append(err);
+                }
             }
 
             if (options.QrEnabled && qr.Length > 0)
             {
                 if (Encoding.UTF8.GetByteCount(qr) > 1200)
+                {
+                    if (errors.Length > 0) errors.Append("；");
                     errors.Append("二维码内容过长（超过 1200 字节）");
+                }
             }
 
             if (errors.Length > 0)

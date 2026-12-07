@@ -281,7 +281,10 @@ namespace EasyLabel.Core
 
             string value = text.Trim();
             if (value.StartsWith("v", StringComparison.OrdinalIgnoreCase)) value = value.Substring(1);
-            string[] pieces = value.Split('.', '-', '+', ' ');
+            // “+build” 是构建元数据，不参与优先级比较，先截掉，免得被当成预发布版。
+            int plus = value.IndexOf('+');
+            if (plus >= 0) value = value.Substring(0, plus);
+            string[] pieces = value.Split('.', '-', ' ');
             for (int i = 0; i < pieces.Length && i < 4; i++)
             {
                 string piece = pieces[i];
@@ -295,7 +298,7 @@ namespace EasyLabel.Core
                 }
                 if (digits < piece.Length) prerelease = true;
             }
-            if (value.IndexOf('-') > 0 || value.IndexOf('+') > 0) prerelease = true;
+            if (value.IndexOf('-') > 0) prerelease = true;
         }
 
         // ---------------------------------------------------------------- 检查更新
@@ -518,8 +521,10 @@ namespace EasyLabel.Core
         public static UpdateDownloadResult Download(UpdateInfo info, Action<int, string> progress, CancellationToken token)
         {
             var result = new UpdateDownloadResult();
-            string dir = Path.Combine(StagingRoot, "dl-" + DateTime.Now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture));
-            string zip = Path.Combine(dir, "EasyLabel-" + info.Version + "-update.zip");
+            // 时间戳精确到毫秒 + 短随机后缀：同一秒内两次下载（手动 + 后台）不会写到同一个目录。
+            string dir = Path.Combine(StagingRoot, "dl-" + DateTime.Now.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture) +
+                                           "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+            string zip = Path.Combine(dir, "EasyLabel-" + SafeVersion(info.Version) + "-update.zip");
             try
             {
                 Directory.CreateDirectory(dir);
@@ -780,13 +785,18 @@ namespace EasyLabel.Core
             return result;
         }
 
-        /// <summary>清掉除 keepVersion 之外的预下载目录，避免旧版本越堆越多。</summary>
+        /// <summary>
+        /// 清掉过期的预下载目录，避免旧版本越堆越多。
+        /// keepVersion 为空表示全部清掉；非空时保留该版本，并且**不删除比它更新的**目录——
+        /// 那可能是已经下载好、等下次启动安装的新版本，误删会让自动更新白跑一趟。
+        /// </summary>
         public static void PruneStaged(string keepVersion)
         {
             try
             {
                 if (!Directory.Exists(StagingRoot)) return;
-                string keep = string.IsNullOrWhiteSpace(keepVersion)
+                bool pruneAll = string.IsNullOrWhiteSpace(keepVersion);
+                string keep = pruneAll
                     ? null
                     : Path.GetFullPath(ReadyRoot(keepVersion)).TrimEnd(Path.DirectorySeparatorChar);
                 foreach (string dir in Directory.GetDirectories(StagingRoot, "ready-*"))
@@ -795,6 +805,14 @@ namespace EasyLabel.Core
                         string.Equals(Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), keep,
                             StringComparison.OrdinalIgnoreCase))
                         continue;
+                    if (!pruneAll)
+                    {
+                        // 目录名是 ready-<版本>；比保留版本新的不能删。
+                        string name = Path.GetFileName(dir);
+                        if (name.Length > 6 &&
+                            CompareVersions(name.Substring(6), keepVersion) > 0)
+                            continue;
+                    }
                     try { Directory.Delete(dir, true); } catch { }
                 }
             }
@@ -866,6 +884,8 @@ namespace EasyLabel.Core
                     string relative = source.Substring(packageRoot.Length).TrimStart(Path.DirectorySeparatorChar);
                     if (string.Equals(relative, "EasyLabel.exe", StringComparison.OrdinalIgnoreCase)) continue;
                     if (relative.StartsWith("data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                    // 便携标记绝不能被更新包带进来：安装版会被“变回”绿色版，数据目录跟着换地方。
+                    if (string.Equals(relative, "portable.flag", StringComparison.OrdinalIgnoreCase)) continue;
                     try
                     {
                         string target = Path.Combine(appDir, relative);

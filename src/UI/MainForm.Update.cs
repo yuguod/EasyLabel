@@ -32,7 +32,7 @@ namespace EasyLabel.UI
             {
                 string message = "新版本 v" + _availableVersion + " 的更新包已下载。\r\n\r\n" +
                                  "现在安装并重启吗？\r\n" +
-                                 "选择“否”会保留更新包，下次启动时再提醒安装。";
+                                 "选择“否”则本次继续使用当前版本，下次启动时会自动安装。";
                 if (MessageBox.Show(this, message, "安装更新", MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question, MessageBoxDefaultButton.Button1) == DialogResult.Yes)
                 {
@@ -220,7 +220,16 @@ namespace EasyLabel.UI
             if (!result.Info.IsNewer())
             {
                 Logger.Info("后台检查更新：已是最新版本 " + result.Info.Version);
-                if (!string.IsNullOrEmpty(_settings.PendingUpdateVersion)) ClearPendingUpdate(true);
+                // 服务器版本不比当前新时，本地已下载的待装包可能是更新的版本
+                // （清单回落、镜像缓存滞后都会造成这种时序），不能当垃圾清掉。
+                string pending = _settings.PendingUpdateVersion;
+                if (!string.IsNullOrEmpty(pending) &&
+                    UpdateService.CompareVersions(pending, AppInfo.Version) > 0)
+                {
+                    UpdateService.PruneStaged(pending);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(pending)) ClearPendingUpdate(true);
                 UpdateService.PruneStaged(AppInfo.Version);
                 return;
             }
@@ -334,6 +343,12 @@ namespace EasyLabel.UI
 
         private void UpdateVersionLink()
         {
+            if (_aboutUpdateButton != null && !_aboutUpdateButton.IsDisposed)
+            {
+                _aboutUpdateButton.Text = string.IsNullOrEmpty(_availableVersion)
+                    ? "检查更新"
+                    : "更新到 " + _availableVersion;
+            }
             if (_versionLink == null) return;
 
             string current = "v" + AppInfo.Version;

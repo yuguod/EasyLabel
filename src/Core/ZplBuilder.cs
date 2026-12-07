@@ -99,12 +99,24 @@ namespace EasyLabel.Core
         private static string WithCopies(string label, int copies)
         {
             if (string.IsNullOrEmpty(label) || copies <= 1) return label ?? "";
-            if (label.IndexOf("^PQ", StringComparison.Ordinal) >= 0) return label;
+            if (label.IndexOf("^PQ", StringComparison.OrdinalIgnoreCase) >= 0) return label;
 
+            string value = copies.ToString(CultureInfo.InvariantCulture);
             int index = label.IndexOf(LineBreak, StringComparison.Ordinal);
-            string head = index >= 0 ? label.Substring(0, index + LineBreak.Length) : LabelStart + LineBreak;
-            string body = index >= 0 ? label.Substring(index + LineBreak.Length) : label;
-            return head + "^PQ" + copies.ToString(CultureInfo.InvariantCulture) + LineBreak + body;
+            if (index >= 0)
+            {
+                return label.Substring(0, index + LineBreak.Length) + "^PQ" + value + LineBreak +
+                       label.Substring(index + LineBreak.Length);
+            }
+
+            // 整段只有一行（没有换行符）：^PQ 要插在 ^XA 之后，不能把 ^XA 再拼一遍。
+            int xa = label.IndexOf("^XA", StringComparison.OrdinalIgnoreCase);
+            if (xa >= 0)
+            {
+                int pos = xa + 3;
+                return label.Substring(0, pos) + LineBreak + "^PQ" + value + LineBreak + label.Substring(pos);
+            }
+            return "^PQ" + value + LineBreak + label;
         }
 
         /// <summary>

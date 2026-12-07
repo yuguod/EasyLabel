@@ -368,7 +368,16 @@ namespace EasyLabel.UI
             {
                 foreach (string p in printers) _printerCombo.Items.Add(p);
 
-                if (printers.Count == 0)
+                // 已保存的队列名即使当前不在系统列表里（脱机、共享暂断、驱动重装中）也必须保留，
+                // 否则退出时 ReadSettingsFromUi 会把自动挑中的别的队列写回设置，用户配置被悄悄改掉。
+                bool preserved = false;
+                if (!string.IsNullOrEmpty(current) && _printerCombo.Items.IndexOf(current) < 0)
+                {
+                    _printerCombo.Items.Insert(0, current);
+                    preserved = true;
+                }
+
+                if (_printerCombo.Items.Count == 0)
                 {
                     _printerCombo.Items.Add("（未检测到打印机）");
                     _printerCombo.SelectedIndex = 0;
@@ -377,9 +386,10 @@ namespace EasyLabel.UI
                 else
                 {
                     _printerCombo.Enabled = true;
-                    int idx = !string.IsNullOrEmpty(current) ? _printerCombo.Items.IndexOf(current) : -1;
-                    if (idx < 0)
+                    int idx = _printerCombo.Items.IndexOf(current);
+                    if (idx < 0 && !preserved)
                     {
+                        // 只有“从没选过打印机”时才自动挑一台 Zebra 类队列；有保存值就不代换。
                         for (int i = 0; i < _printerCombo.Items.Count; i++)
                         {
                             if (PrinterService.IsZebraLike(Convert.ToString(_printerCombo.Items[i])))

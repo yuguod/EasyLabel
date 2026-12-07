@@ -11,6 +11,9 @@ namespace EasyLabel.UI
     {
         private const int InfoRowCount = 5;
 
+        /// <summary>关于页“检查更新”按钮：后台发现新版本后文案要跟着变。</summary>
+        private Button _aboutUpdateButton;
+
         private Panel BuildCopyrightPage()
         {
             var page = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
@@ -50,7 +53,7 @@ namespace EasyLabel.UI
                 Image = LoadLogoImage("logo-full.png"),
                 BackColor = Theme.Card,
                 Dock = DockStyle.Top,
-                Height = 96,
+                Height = 140,
                 Margin = new Padding(0, 8, 0, 4)
             };
 
@@ -98,6 +101,7 @@ namespace EasyLabel.UI
             var update = UiKit.PrimaryButton(string.IsNullOrEmpty(_availableVersion) ? "检查更新" : "更新到 " + _availableVersion);
             update.Width = 104;
             update.Click += (s, e) => OpenUpdateDialog();
+            _aboutUpdateButton = update;
             var notices = UiKit.SecondaryButton("第三方声明");
             notices.Width = 96;
             notices.Click += (s, e) => OpenLocal(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "THIRD-PARTY-NOTICES.txt"));

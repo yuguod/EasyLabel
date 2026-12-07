@@ -119,13 +119,13 @@ namespace EasyLabel.UI
 
             var hint = Theme.Label(
                 "更新只替换程序文件，打印机设置、模版和历史日志都保留。\r\n" +
-                "启动时会自动检查并下载新版本，下载好在左下角版本号处提示安装；程序会在替换完成后自动重启。",
+                "运行期每 2 小时自动检查并下载新版本；下次启动时自动安装并重启，运行中不打断操作。",
                 8.4f, Theme.Muted);
             hint.AutoSize = false;
             hint.Location = new Point(26, 340);
             hint.Size = new Size(590, 40);
 
-            _autoCheckBox = UiKit.Check("启动时自动检查更新", _settings.AutoCheckUpdate);
+            _autoCheckBox = UiKit.Check("自动检查更新（运行期每 2 小时一次）", _settings.AutoCheckUpdate);
             _autoCheckBox.Location = new Point(24, 388);
             _autoCheckBox.CheckedChanged += (s, e) =>
             {
@@ -194,7 +194,9 @@ namespace EasyLabel.UI
             UpdateCheckResult check = await Task.Run(() => UpdateService.Check(_settings.UpdateFeedUrl));
 
             _busy = false;
-            _settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            // 必须用不变文化格式化，否则某些区域设置下时间分隔符写成 '.'，
+            // 启动侧按 InvariantCulture 解析会失败，导致“每 2 小时一次”退化成每次启动都查。
+            _settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
             _settings.Save();
 
             if (!check.Success)
@@ -262,8 +264,11 @@ namespace EasyLabel.UI
             try
             {
                 if (!File.Exists(Path.Combine(_stagedRoot, "EasyLabel.exe"))) return false;
-                string name = Path.GetFileName(_stagedRoot.TrimEnd(Path.DirectorySeparatorChar));
-                return string.Equals(name, "ready-" + version, StringComparison.OrdinalIgnoreCase);
+                // 走 ReadyRoot 比对，版本号含非法字符时目录名经过 SafeVersion 处理，不能直接拼接比较。
+                return string.Equals(
+                    Path.GetFullPath(_stagedRoot).TrimEnd(Path.DirectorySeparatorChar),
+                    Path.GetFullPath(UpdateService.ReadyRoot(version)).TrimEnd(Path.DirectorySeparatorChar),
+                    StringComparison.OrdinalIgnoreCase);
             }
             catch { return false; }
         }

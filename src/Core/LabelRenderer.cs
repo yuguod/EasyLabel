@@ -119,7 +119,7 @@ namespace EasyLabel.Core
             var content = new LabelContent
             {
                 Text = AppInfo.ProductName + " 打印测试\n" + spec.Name + " / " + options.Dpi + " dpi\n" +
-                       DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                       DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
                 ShowQr = true,
                 QrValue = "EASYLABEL TEST " + spec.Name + " " + options.Dpi + "dpi",
                 UseTextForQr = false,

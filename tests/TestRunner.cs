@@ -1218,6 +1218,17 @@ internal static class TestRunner
             Check(CountOf(wrapped, "^PQ3\r\n") == 2, "wrap pq per label", "");
             Check(CountOf(wrapped, "^XA\r\n") == 2, "wrap keeps two formats", "");
             Check(ZplBuilder.Wrap(new[] { one }, 1) == one, "wrap 1 copy unchanged", "");
+
+            // 单行 ZPL（无换行符）：^PQ 要插进 ^XA 后面，不能把 ^XA 重复拼一遍
+            string singleLine = "^XA^FO10,10^FDHello^FS^XZ";
+            string wrappedSingle = ZplBuilder.Wrap(new[] { singleLine }, 3);
+            Check(CountOf(wrappedSingle, "^XA") == 1, "单行 ZPL 只保留一个 ^XA", wrappedSingle);
+            Check(wrappedSingle.Contains("^PQ3"), "单行 ZPL 被插入 ^PQ", wrappedSingle);
+
+            // 小写 ^pq 也不能被重复插入
+            string lowerPq = "^XA\r\n^pq2\r\n^FO0,0^FDX^FS\r\n^XZ";
+            Check(ZplBuilder.Wrap(new[] { lowerPq }, 5) == lowerPq, "小写 ^pq 视为已有份数", "");
+
             File.WriteAllText(Path.Combine(_outDir, "sample-copies.zpl"), wrapped, System.Text.Encoding.ASCII);
         }
     }
@@ -1818,6 +1829,8 @@ internal static class TestRunner
         Check(UpdateService.CompareVersions("1.10.0", "1.9.9") > 0, "更新：按数字段比较而非字符串", "");
         Check(UpdateService.CompareVersions("1.6.0-beta", "1.6.0") < 0, "更新：预发布版低于正式版", "");
         Check(UpdateService.CompareVersions("1.5.1", "1.6.0") < 0, "更新：旧版本判定为不更新", "");
+        Check(UpdateService.CompareVersions("1.6.0+build5", "1.6.0") == 0,
+            "更新：构建元数据不影响版本比较", UpdateService.CompareVersions("1.6.0+build5", "1.6.0").ToString());
 
         const string manifest = @"{
   ""version"": ""1.6.0"",
@@ -1928,6 +1941,19 @@ internal static class TestRunner
         Directory.SetLastWriteTime(ready, DateTime.Now.AddDays(-5));
         UpdateService.CleanupAfterUpdate();
         Check(Directory.Exists(ready), "更新：启动清理保留 ready-* 暂存包", ready);
+
+        // 清旧版本时不能误删“比保留版本更新”的待装包（它可能正等着下次启动安装）
+        string newer = UpdateService.ReadyRoot("9.9.10");
+        Directory.CreateDirectory(newer);
+        File.WriteAllText(Path.Combine(newer, "EasyLabel.exe"), "stub");
+        string older = UpdateService.ReadyRoot("9.9.1");
+        Directory.CreateDirectory(older);
+        File.WriteAllText(Path.Combine(older, "EasyLabel.exe"), "stub");
+        UpdateService.PruneStaged("9.9.9");
+        Check(Directory.Exists(ready), "更新：PruneStaged 保留指定版本", ready);
+        Check(Directory.Exists(newer), "更新：PruneStaged 不删比保留版本新的包", newer);
+        Check(!Directory.Exists(older), "更新：PruneStaged 删除更旧的包", older);
+        Directory.Delete(newer, true);
 
         UpdateService.PruneStaged("");
         Check(!Directory.Exists(ready), "更新：清理旧版本暂存包", ready);

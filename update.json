@@ -1,9 +1,9 @@
 {
-    "version":  "1.16.0",
+    "version":  "1.16.1",
     "releaseDate":  "2026-12-07",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.16.0/EasyLabel-1.16.0-update.zip",
-    "sha256":  "d40f7a647085027f7808eb3023f1b45bacd95d8e7aa5abd0a9a6d856046c0c19",
-    "size":  2440012,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.16.1/EasyLabel-1.16.1-update.zip",
+    "sha256":  "3047226d467061e48e5ade13f7250e953745991792418ca8847dded3d1f9eabf",
+    "size":  2438522,
     "mandatory":  false,
-    "notes":  "v1.16.0\n\n· 新增后台自动更新：运行期每 2 小时自动检测更新，发现新版本自动下载，下次启动时自动安装\n· 手动「检查更新」保持可用，可随时立即更新\n· GitHub 无法直连时自动改走加速节点下载，无需手动配置"
+    "notes":  "v1.16.1\n\n· 修复退出时打印机队列设置可能被覆盖的问题（脱机/暂缺的队列名现在会保留）\n· 修复自动更新可能误删已下载新版本包的问题\n· 关于页 logo 裁剪白边并放大显示\n· 更新提示文案与自动安装行为统一\n· 其他稳定性修复"
 }
