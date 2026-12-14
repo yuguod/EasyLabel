@@ -17,6 +17,10 @@ namespace EasyLabel.UI
         private CheckBox _networkCheck;
         private TextBox _networkHost;
         private NumericUpDown _networkPort;
+        private ComboBox _printerLanguageCombo;
+        private CheckBox _toshibaRibbon;
+        private ComboBox _toshibaImageCombo;
+        private Label _languageHelp;
         private ComboBox _dpiCombo;
         private NumericUpDown _darkness;
         private NumericUpDown _speed;
@@ -62,8 +66,8 @@ namespace EasyLabel.UI
 
         private void BuildPrinterCard(FlowLayoutPanel flow)
         {
-            var card = AddCard(flow, "打印机连接", 326);
-            var table = UiKit.FormTable(8);
+            var card = AddCard(flow, "打印机连接", 410);
+            var table = UiKit.FormTable(10);
 
             _networkCheck = UiKit.Check("使用网络直连（IP:9100），不经过 Windows 队列", false);
             _networkCheck.CheckedChanged += (s, e) =>
@@ -98,6 +102,8 @@ namespace EasyLabel.UI
                         _settings.UseNetwork = false;
                         UpdateNetworkState();
                         UpdatePrinterStatus();
+                        // 队列换了，"自动识别"解析出来的语言也可能跟着变。
+                        UpdateToshibaState();
                     }
                 }
             };
@@ -136,18 +142,68 @@ namespace EasyLabel.UI
             netRow.Controls.Add(_networkPort);
             UiKit.AddRow(table, 2, "网络地址", netRow, fill: true);
 
+            _printerLanguageCombo = UiKit.Combo();
+            _printerLanguageCombo.Items.AddRange(new object[]
+            {
+                "自动识别（推荐）",
+                "ZPL（Zebra / 通用）",
+                "TPCL（东芝 Toshiba）"
+            });
+            _printerLanguageCombo.SelectedIndex = 0;
+            _printerLanguageCombo.SelectedIndexChanged += (s, e) =>
+            {
+                if (_loadingUi) return;
+                _settings.Language = (PrinterLanguage)Math.Max(0, _printerLanguageCombo.SelectedIndex);
+                UpdateToshibaState();
+                UpdatePrinterStatus();
+            };
+            UiKit.AddRow(table, 3, "指令语言", _printerLanguageCombo, fill: true);
+
+            var toshibaRow = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Height = 30,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                BackColor = Theme.Card
+            };
+            _toshibaRibbon = UiKit.Check("使用碳带（热转印）", true);
+            _toshibaRibbon.Margin = new Padding(0, 4, 14, 0);
+            _toshibaRibbon.CheckedChanged += (s, e) =>
+            {
+                if (_loadingUi) return;
+                _settings.ToshibaUseRibbon = _toshibaRibbon.Checked;
+            };
+            var imageLabel = Theme.Label("图像", 8.6f, Theme.Muted);
+            imageLabel.Margin = new Padding(0, 8, 6, 0);
+            _toshibaImageCombo = UiKit.Combo();
+            _toshibaImageCombo.Items.AddRange(new object[] { "正常", "上下翻转", "旋转 180°" });
+            _toshibaImageCombo.Width = 118;
+            _toshibaImageCombo.Margin = new Padding(0, 2, 0, 0);
+            _toshibaImageCombo.SelectedIndexChanged += (s, e) =>
+            {
+                if (_loadingUi) return;
+                _settings.ToshibaImage = (ToshibaImageMode)Math.Max(0, _toshibaImageCombo.SelectedIndex);
+            };
+            toshibaRow.Controls.Add(_toshibaRibbon);
+            toshibaRow.Controls.Add(imageLabel);
+            toshibaRow.Controls.Add(_toshibaImageCombo);
+            UiKit.AddRow(table, 4, "东芝选项", toshibaRow, fill: true);
+
             _printerHint = Theme.Label("", 8.4f, Theme.Muted);
             _printerHint.AutoSize = false;
             _printerHint.Height = 42;
             _printerHint.Dock = DockStyle.Fill;
-            table.Controls.Add(_printerHint, 0, 3);
+            table.Controls.Add(_printerHint, 0, 5);
             table.SetColumnSpan(_printerHint, 2);
 
-            var help = Theme.Label("推荐使用打印机制造商提供的 ZPL 驱动创建队列；本程序以 RAW 方式直接发送 ZPL。", 8.4f, Theme.Muted);
+            var help = Theme.Label("", 8.4f, Theme.Muted);
             help.AutoSize = false;
             help.Dock = DockStyle.Fill;
             help.MinimumSize = new Size(0, 38);
-            table.Controls.Add(help, 0, 4);
+            help.Tag = "language-help";
+            _languageHelp = help;
+            table.Controls.Add(help, 0, 6);
             table.SetColumnSpan(help, 2);
 
             var testRow = new FlowLayoutPanel
@@ -161,7 +217,7 @@ namespace EasyLabel.UI
             _testPrint.Size = new Size(116, 36);
             _testPrint.Click += async (s, e) => await TestPrintAsync();
             testRow.Controls.Add(_testPrint);
-            table.Controls.Add(testRow, 0, 5);
+            table.Controls.Add(testRow, 0, 7);
             table.SetColumnSpan(testRow, 2);
 
             card.Content.Controls.Add(table);
@@ -487,6 +543,11 @@ namespace EasyLabel.UI
                 _darkness.Value = Math.Max(-30, Math.Min(30, _settings.Darkness));
                 _speed.Value = Math.Max(2, Math.Min(14, _settings.Speed));
                 _mediaCombo.SelectedIndex = _settings.MediaType == MediaType.Continuous ? 1 : 0;
+                if (_printerLanguageCombo != null)
+                    _printerLanguageCombo.SelectedIndex = Math.Max(0, Math.Min(2, (int)_settings.Language));
+                if (_toshibaRibbon != null) _toshibaRibbon.Checked = _settings.ToshibaUseRibbon;
+                if (_toshibaImageCombo != null)
+                    _toshibaImageCombo.SelectedIndex = Math.Max(0, Math.Min(2, (int)_settings.ToshibaImage));
                 FillLabelSizeCombo(_defaultLabelCombo, _settings.GetLabelSpec());
                 _defaultBarcodeCombo.SelectedIndex = (int)_settings.DefaultBarcodeType;
                 _defaultQrCombo.SelectedIndex = (int)_settings.DefaultQrEcc;
@@ -508,6 +569,7 @@ namespace EasyLabel.UI
                 if (_updateFeed != null) _updateFeed.Text = _settings.UpdateFeedUrl ?? "";
                 UpdateNetworkState();
                 UpdatePrinterHint();
+                UpdateToshibaState();
                 _settingsUiLoaded = true;
             }
             finally
@@ -536,6 +598,11 @@ namespace EasyLabel.UI
             _settings.Darkness = (int)_darkness.Value;
             _settings.Speed = (int)_speed.Value;
             _settings.MediaType = _mediaCombo.SelectedIndex == 1 ? MediaType.Continuous : MediaType.Gap;
+            if (_printerLanguageCombo != null)
+                _settings.Language = (PrinterLanguage)Math.Max(0, Math.Min(2, _printerLanguageCombo.SelectedIndex));
+            if (_toshibaRibbon != null) _settings.ToshibaUseRibbon = _toshibaRibbon.Checked;
+            if (_toshibaImageCombo != null)
+                _settings.ToshibaImage = (ToshibaImageMode)Math.Max(0, Math.Min(2, _toshibaImageCombo.SelectedIndex));
             LabelSpec defaultSpec = _defaultLabelCombo.SelectedItem as LabelSpec;
             if (defaultSpec != null) _settings.DefaultLabel = defaultSpec.Name;
             _settings.DefaultBarcodeType = (BarcodeType)Math.Max(0, _defaultBarcodeCombo.SelectedIndex);
@@ -557,6 +624,34 @@ namespace EasyLabel.UI
             if (_autoDownloadUpdate != null) _settings.AutoDownloadUpdate = _autoDownloadUpdate.Checked;
             if (_updateFeed != null) _settings.UpdateFeedUrl = (_updateFeed.Text ?? "").Trim();
             _settings.Normalize();
+        }
+
+        /// <summary>
+        /// 语言不是 TPCL 时把东芝选项灰掉（不是隐藏，用户得看得见有这些开关），
+        /// 顺便把说明文字换成当前语言真正要注意的点。
+        /// </summary>
+        private void UpdateToshibaState()
+        {
+            if (_settings == null) return;
+            bool tpcl = _settings.ResolvePrinterLanguage() == PrinterLanguage.Tpcl;
+            if (_toshibaRibbon != null) _toshibaRibbon.Enabled = tpcl;
+            if (_toshibaImageCombo != null) _toshibaImageCombo.Enabled = tpcl;
+            if (_languageHelp == null) return;
+
+            if (tpcl)
+            {
+                _languageHelp.Text =
+                    "东芝（TPCL）：整张标签按位图发送，中文不依赖机器字库。\r\n" +
+                    "标签尺寸/间距/传感器请在打印机系统模式里设置；打出来上下颠倒时把“图像”改成上下翻转或旋转 180°。";
+                _languageHelp.ForeColor = Theme.Success;
+            }
+            else
+            {
+                _languageHelp.Text =
+                    "ZPL：以 RAW 方式直接发送 ZPL 指令，适用于 Zebra 及兼容 ZPL 的机型。\r\n" +
+                    "东芝 B-462 / B-452 这类机器讲 TPCL，请把指令语言改成“TPCL（东芝）”。";
+                _languageHelp.ForeColor = Theme.Muted;
+            }
         }
 
         private void UpdateNetworkState()
@@ -632,10 +727,11 @@ namespace EasyLabel.UI
                 using (RenderedLabel rendered = LabelRenderer.RenderTestPage(spec, render,
                     _settings.UseNetwork ? _settings.NetworkHost : _settings.PrinterName))
                 {
-                    string zpl = ZplBuilder.BuildLabel(spec, rendered, _settings.CreatePrintOptions(), "EasyLabel test page");
+                    byte[] job = LabelJobBuilder.Build(spec, rendered, _settings.CreatePrintOptions(),
+                        "EasyLabel test page", 1, _settings);
                     _testPrint.Enabled = false;
                     SetStatus("正在发送测试页…", false, false);
-                    await SendZplAsync(zpl, "EasyLabel test page", 1);
+                    await SendJobAsync(job, "EasyLabel test page", 1);
                     MessageBox.Show(this,
                         "测试页已发送。\r\n\r\n" +
                         "请用尺子测量测试页外框宽度：\r\n" +

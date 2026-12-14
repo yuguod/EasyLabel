@@ -42,6 +42,8 @@ namespace EasyLabel.Core
             if (n.Contains("600dpi") || n.Contains("600 dpi")) return "600";
             if (n.Contains("300dpi") || n.Contains("300 dpi")) return "300";
             if (n.Contains("203dpi") || n.Contains("203 dpi")) return "203";
+            // 东芝机型的 DPI 写在型号里（T=300 dpi，如 B-462-TS22-CN-R），队列名通常没有 "300dpi" 字样。
+            if (n.Contains("b-462") || n.Contains("b-452") || n.Contains("b-472")) return "300";
             return "";
         }
 
@@ -50,6 +52,32 @@ namespace EasyLabel.Core
             if (string.IsNullOrEmpty(printerName)) return false;
             string n = printerName.ToLowerInvariant();
             return n.Contains("zebra") || n.Contains("zt610") || n.Contains("zdesigner");
+        }
+
+        /// <summary>
+        /// 队列名是不是东芝 TEC 系列机型。这些机器讲 TPCL，发 ZPL 过去只会被当成噪声忽略。
+        /// 只匹配具体型号/品牌词，"tec" 这种三字母缩写太容易误伤（technology、tech 之类）。
+        /// </summary>
+        public static bool IsToshibaLike(string printerName)
+        {
+            if (string.IsNullOrEmpty(printerName)) return false;
+            string n = printerName.ToLowerInvariant();
+            if (n.Contains("toshiba") || n.Contains("tec b-")) return true;
+            string[] models = { "b-462", "b-452", "b-472", "b-sx", "b-ex", "b-fv", "b-ev", "b-852", "b-419", "bv4" };
+            for (int i = 0; i < models.Length; i++)
+            {
+                if (n.Contains(models[i])) return true;
+            }
+            return false;
+        }
+
+        /// <summary>按队列名猜指令语言；猜不出来返回 Auto，由调用方决定默认值。</summary>
+        public static PrinterLanguage GuessLanguage(string printerName)
+        {
+            if (string.IsNullOrEmpty(printerName)) return PrinterLanguage.Auto;
+            if (IsToshibaLike(printerName)) return PrinterLanguage.Tpcl;
+            if (IsZebraLike(printerName)) return PrinterLanguage.Zpl;
+            return PrinterLanguage.Auto;
         }
 
         public static void Send(byte[] data, string jobName, AppSettings settings)

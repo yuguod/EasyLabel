@@ -1,9 +1,9 @@
 {
-    "version":  "1.16.1",
-    "releaseDate":  "2026-12-07",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.16.1/EasyLabel-1.16.1-update.zip",
-    "sha256":  "3047226d467061e48e5ade13f7250e953745991792418ca8847dded3d1f9eabf",
-    "size":  2438522,
+    "version":  "1.17.0",
+    "releaseDate":  "2026-12-14",
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.17.0/EasyLabel-1.17.0-update.zip",
+    "sha256":  "f5b10b2a525b4e072a74e4ff21e1400a2d363f711bdb0482640036ce89383f08",
+    "size":  2445554,
     "mandatory":  false,
-    "notes":  "v1.16.1\n\n· 修复退出时打印机队列设置可能被覆盖的问题（脱机/暂缺的队列名现在会保留）\n· 修复自动更新可能误删已下载新版本包的问题\n· 关于页 logo 裁剪白边并放大显示\n· 更新提示文案与自动安装行为统一\n· 其他稳定性修复"
+    "notes":  "v1.17.0（东芝测试版）\n\n· 新增东芝 Toshiba（TPCL）打印机支持：B-462-TS22-CN-R / B-452 / B-EX 等机型可直接出纸\n· 打印设置新增“指令语言”（自动识别 / ZPL / TPCL），自动识别按队列名判断品牌\n· 东芝参数：碳带（热转印/热敏）、图像方向（正常/上下翻转/旋转 180°）\n· 东芝按整张位图发送，中文不依赖机器字库；标签尺寸/间距/传感器仍由打印机系统模式设置\n· 东芝机型自动识别 300 dpi\n· ZPL 打印路径与既有功能完全不变"
 }

@@ -389,10 +389,12 @@ namespace EasyLabel.UI
                     int idx = _printerCombo.Items.IndexOf(current);
                     if (idx < 0 && !preserved)
                     {
-                        // 只有“从没选过打印机”时才自动挑一台 Zebra 类队列；有保存值就不代换。
+                        // 只有“从没选过打印机”时才自动挑一台标签机；有保存值就不代换。
+                        // Zebra 和东芝都算标签机，用户可能只有东芝。
                         for (int i = 0; i < _printerCombo.Items.Count; i++)
                         {
-                            if (PrinterService.IsZebraLike(Convert.ToString(_printerCombo.Items[i])))
+                            string candidate = Convert.ToString(_printerCombo.Items[i]);
+                            if (PrinterService.IsZebraLike(candidate) || PrinterService.IsToshibaLike(candidate))
                             {
                                 idx = i;
                                 break;
@@ -402,6 +404,7 @@ namespace EasyLabel.UI
                     _printerCombo.SelectedIndex = idx;
                 }
                 UpdatePrinterHint();
+                UpdateToshibaState();
             }
             finally
             {
@@ -424,7 +427,8 @@ namespace EasyLabel.UI
                 _headerPrinter.Text = "打印机：" + printer + "  ·  " + _settings.Dpi + " dpi";
                 _headerPrinter.ForeColor = Theme.Success;
             }
-            _statusRight.Text = "ZPL · " + _settings.Dpi + " dpi";
+            string language = _settings.ResolvePrinterLanguage() == PrinterLanguage.Tpcl ? "TPCL" : "ZPL";
+            _statusRight.Text = language + " · " + _settings.Dpi + " dpi";
         }
 
         private void SetStatus(string text, bool error = false, bool warning = false)
@@ -461,7 +465,16 @@ namespace EasyLabel.UI
                 return;
             }
             string name = Convert.ToString(_printerCombo.SelectedItem);
-            if (PrinterService.IsZebraLike(name))
+            PrinterLanguage language = _settings.Language == PrinterLanguage.Auto
+                ? PrinterService.GuessLanguage(name)
+                : _settings.Language;
+            if (language == PrinterLanguage.Tpcl)
+            {
+                _printerHint.Text = "已识别为东芝（TPCL）条码打印机，按整张位图发送。" +
+                                    (_settings.ToshibaUseRibbon ? "当前按热转印（碳带）打印。" : "当前按热敏（无碳带）打印。");
+                _printerHint.ForeColor = Theme.Success;
+            }
+            else if (PrinterService.IsZebraLike(name))
             {
                 _printerHint.Text = "已识别为标签打印机队列（ZPL 驱动）。请确认队列名称中的 DPI 与实际机器一致。";
                 _printerHint.ForeColor = Theme.Success;

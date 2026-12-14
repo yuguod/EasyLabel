@@ -117,11 +117,21 @@ namespace EasyLabel.UI
             string jobName = "EasyLabel " + template.Name;
             try
             {
-                string zpl;
+                byte[] job;
                 if (template.IsPrintableOnly)
                 {
+                    if (!LabelJobBuilder.CanSendRawZpl(_settings))
+                    {
+                        MessageBox.Show(this,
+                            "这个模版里存的是现成的 ZPL 指令，当前打印机是东芝（TPCL），无法直接发送。\r\n\r\n" +
+                            "可以改用 .elbl 模版（按内容重新渲染成位图），或在“打印机设置 → 指令语言”里改回 ZPL。",
+                            "导入并打印", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        SetStatus("当前打印机为 TPCL，不能直接发送 ZPL 模版", true);
+                        return;
+                    }
                     // 内嵌的 ^FX 注释对打印机无害，但没必要发出去，先剥掉再改份数。
-                    zpl = ZplBuilder.OverrideCopies(ZplTemplateFile.StripMetadata(template.RawZpl), copies);
+                    job = ZplBuilder.ToAscii(
+                        ZplBuilder.OverrideCopies(ZplTemplateFile.StripMetadata(template.RawZpl), copies));
                 }
                 else
                 {
@@ -131,12 +141,12 @@ namespace EasyLabel.UI
                     options.OffsetYMm = _settings.PrintOffsetYMm;
                     using (RenderedLabel rendered = LabelRenderer.Render(spec, template.CreateContent(), options))
                     {
-                        zpl = ZplBuilder.BuildLabel(spec, rendered, _settings.CreatePrintOptions(), jobName, copies);
+                        job = LabelJobBuilder.Build(spec, rendered, _settings.CreatePrintOptions(), jobName, copies, _settings);
                     }
                 }
 
                 SetStatus("正在发送 " + template.Name + " " + copies + " 张…", false, false);
-                await SendZplAsync(zpl, jobName, copies);
+                await SendJobAsync(job, jobName, copies);
             }
             catch (LabelRenderException ex)
             {

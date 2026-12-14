@@ -1318,7 +1318,8 @@ namespace EasyLabel.UI
             if (result.ValidationErrors.Count > 0) return result;
 
             const int ChunkLimit = 50;
-            var chunk = new StringBuilder();
+            // 一律按字节攒：ZPL 是纯 ASCII，TPCL 里带 0x00 结束符，字符串拼装会把它当普通字符截断。
+            var chunk = new MemoryStream();
             int labelsInChunk = 0;
             int sent = 0;
             int chunkIndex = 0;
@@ -1332,9 +1333,10 @@ namespace EasyLabel.UI
                     BatchRow row = rows[i];
                     using (RenderedLabel rendered = LabelRenderer.Render(spec, row.ToContent(options), renderOptions))
                     {
-                        // 份数交给 ^PQ，不再把整张位图复制 N 份发送。
-                        string one = ZplBuilder.BuildLabel(spec, rendered, print, "EasyLabel row " + row.RowNumber, copies);
-                        chunk.Append(one);
+                        // 份数交给 ^PQ / XS，不再把整张位图复制 N 份发送。
+                        byte[] one = LabelJobBuilder.Build(spec, rendered, print,
+                            "EasyLabel row " + row.RowNumber, copies, _settings);
+                        chunk.Write(one, 0, one.Length);
                         labelsInChunk += copies;
                         progress.Report(rows.Count + Math.Min(sent + labelsInChunk, rows.Count * copies),
                             "正在发送 " + (sent + labelsInChunk) + " / " + (rows.Count * copies) + " 张…");
@@ -1344,7 +1346,7 @@ namespace EasyLabel.UI
                             SendBatchChunk(chunk, stamp, chunkIndex);
                             sent += labelsInChunk;
                             labelsInChunk = 0;
-                            chunk.Clear();
+                            chunk.SetLength(0);
                         }
                     }
                 }
@@ -1365,10 +1367,10 @@ namespace EasyLabel.UI
             return result;
         }
 
-        private void SendBatchChunk(StringBuilder chunk, string stamp, int index)
+        private void SendBatchChunk(MemoryStream chunk, string stamp, int index)
         {
             if (chunk == null || chunk.Length == 0) return;
-            PrinterService.Send(Encoding.ASCII.GetBytes(chunk.ToString()),
+            PrinterService.Send(chunk.ToArray(),
                 "EasyLabel batch " + stamp + " #" + index, _settings);
         }
 

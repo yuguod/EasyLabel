@@ -391,6 +391,15 @@ namespace EasyLabel.UI
 
             try
             {
+                if (!LabelJobBuilder.CanSendRawZpl(_settings))
+                {
+                    MessageBox.Show(this,
+                        "当前打印机是东芝（TPCL），这个 .zpl 文件里的 ZPL 指令发过去不会被执行。\r\n\r\n" +
+                        "请改用 .elbl 模版（按内容重新渲染），或在“打印机设置 → 指令语言”里改回 ZPL。",
+                        "ZPL 文件", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    SetStatus("当前打印机为 TPCL，不能直接发送 ZPL 文件", true);
+                    return;
+                }
                 string target = _settings.UseNetwork
                     ? _settings.NetworkHost + ":" + _settings.NetworkPort
                     : _settings.PrinterName;

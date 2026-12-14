@@ -681,15 +681,15 @@ namespace EasyLabel.UI
                 LabelSpec spec = GetSingleSpec();
                 RenderOptions options = GetSingleOptions();
                 int copies = (int)_singleCopies.Value;
-                string zpl;
+                byte[] job;
                 using (RenderedLabel rendered = LabelRenderer.Render(spec, GetSingleContent(), options))
                 {
-                    zpl = ZplBuilder.BuildLabel(spec, rendered, _settings.CreatePrintOptions(),
-                        "EasyLabel " + spec.Name, copies);
+                    job = LabelJobBuilder.Build(spec, rendered, _settings.CreatePrintOptions(),
+                        "EasyLabel " + spec.Name, copies, _settings);
                 }
                 _singlePrint.Enabled = false;
                 SetStatus("正在发送 " + copies + " 张标签…", false, false);
-                await SendZplAsync(zpl, "EasyLabel " + spec.Name, copies);
+                await SendJobAsync(job, "EasyLabel " + spec.Name, copies);
             }
             catch (LabelRenderException ex)
             {
@@ -744,13 +744,24 @@ namespace EasyLabel.UI
 
         private async Task SendZplAsync(string zpl, string jobName, int labels)
         {
-            byte[] data = ZplBuilder.ToAscii(zpl);
+            await SendJobAsync(ZplBuilder.ToAscii(zpl), jobName, labels);
+        }
+
+        /// <summary>
+        /// 发送已经生成好的作业字节。ZPL 是 ASCII 文本，TPCL 里夹着 0x00 结束符，
+        /// 所以这里统一按字节传，不能先转字符串。
+        /// </summary>
+        private async Task SendJobAsync(byte[] data, string jobName, int labels)
+        {
+            if (data == null || data.Length == 0) throw new InvalidOperationException("打印数据为空");
             await Task.Run(() => PrinterService.Send(data, jobName, _settings));
             string target = _settings.UseNetwork
                 ? _settings.NetworkHost + ":" + _settings.NetworkPort
                 : _settings.PrinterName;
             SetStatus("已发送 " + labels + " 张到 " + target, false, false);
-            Logger.Info("发送打印作业 " + jobName + "，标签数 " + labels + "，字节 " + data.Length);
+            Logger.Info("发送打印作业 " + jobName + "，标签数 " + labels +
+                        "，语言 " + LabelJobBuilder.Describe(_settings.ResolvePrinterLanguage()) +
+                        "，字节 " + data.Length);
         }
 
         private bool HasPrinterConfigured()

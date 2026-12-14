@@ -1920,6 +1920,87 @@ internal static class TestRunner
 
         TestUpdateStaging();
         TestUpdateNetworkFallback();
+        TestTpcl();
+    }
+
+    private static RenderedLabel MakeTpclLabel(int width, int height, int offsetX, int offsetY)
+    {
+        int stride = (width + 7) / 8;
+        var packed = new byte[stride * height];
+        for (int i = 0; i < packed.Length; i++) packed[i] = (byte)(i % 2 == 0 ? 0xFF : 0x00);
+        return new RenderedLabel(null, packed, stride, width, height, LabelSpec.Label40x15, 300,
+            LayoutMode.TextOnly, new List<string>(), "", offsetX, offsetY);
+    }
+
+    private static string Head(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        string head = text.Length > 48 ? text.Substring(0, 48) : text;
+        return head.Replace("\u001B", "<ESC>").Replace("\u000A", "<LF>").Replace("\u0000", "<NUL>");
+    }
+
+    /// <summary>东芝（TPCL）：命令结构、位图方向变换、语言与机型识别。</summary>
+    private static void TestTpcl()
+    {
+        var print = new PrintOptions { Dpi = 300, Speed = 4, MediaType = MediaType.Gap };
+        RenderedLabel label = MakeTpclLabel(16, 2, 0, 0);
+        byte[] job = TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "tpcl", 3, true, ToshibaImageMode.Normal);
+        string text = System.Text.Encoding.ASCII.GetString(job);
+
+        Check(text.StartsWith("\u001BC\u000A\u0000", StringComparison.Ordinal), "TPCL：以清缓冲区开头", Head(text));
+        Check(text.Contains("\u001BSG;0000D,0000D,0016,2,1,FF00FF00"), "TPCL：图形命令坐标/尺寸/8 点每字节", Head(text));
+        Check(text.Contains("\u001BXS;I,0003,0002C4200"), "TPCL：发行命令份数/间隙纸/速度/碳带", Head(text));
+        Check(text.EndsWith("\u000A\u0000", StringComparison.Ordinal), "TPCL：以 LF NUL 结尾", "");
+        Check(text.IndexOf("^XA", StringComparison.Ordinal) < 0, "TPCL：不混入 ZPL 指令", "");
+
+        // 连续纸 + 热敏：传感器 0、碳带 0
+        var continuous = new PrintOptions { Dpi = 300, Speed = 4, MediaType = MediaType.Continuous };
+        string passive = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, continuous, "", 1, false, ToshibaImageMode.Normal));
+        Check(passive.Contains("\u001BXS;I,0001,0000C4000"), "TPCL：连续纸无传感器且无碳带", Head(passive));
+
+        // 偏移：正数写成点坐标，负数按 0（TPCL 的坐标不接受负数）
+        string shifted = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, 10, 5), print, "", 1, true, ToshibaImageMode.Normal));
+        Check(shifted.Contains("\u001BSG;0010D,0005D,"), "TPCL：正偏移写成点坐标", Head(shifted));
+        string negative = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, -7, -3), print, "", 1, true, ToshibaImageMode.Normal));
+        Check(negative.Contains("\u001BSG;0000D,0000D,"), "TPCL：负偏移按 0 处理", Head(negative));
+
+        // 份数上限
+        string many = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "", 12000, true, ToshibaImageMode.Normal));
+        Check(many.Contains("\u001BXS;I,9999,"), "TPCL：份数超过 9999 时截断", "");
+
+        // 方向变换：宽 4 点、高 2 行，行尾有 4 位 padding
+        var bits = new byte[] { 0xF0, 0x30 };
+        byte[] flipped = TpclBuilder.Transform(bits, 1, 4, 2, ToshibaImageMode.FlipVertical);
+        Check(flipped[0] == 0x30 && flipped[1] == 0xF0, "TPCL：上下翻转只反行序", flipped[0].ToString("X2") + flipped[1].ToString("X2"));
+        byte[] rotated = TpclBuilder.Transform(bits, 1, 4, 2, ToshibaImageMode.Rotate180);
+        Check(rotated[0] == 0xC0 && rotated[1] == 0xF0, "TPCL：旋转 180° 且 padding 位对齐", rotated[0].ToString("X2") + rotated[1].ToString("X2"));
+        byte[] untouched = TpclBuilder.Transform(bits, 1, 4, 2, ToshibaImageMode.Normal);
+        Check(ReferenceEquals(untouched, bits), "TPCL：正常方向不改点阵", "");
+
+        // 语言/机型识别
+        var toshiba = new AppSettings { PrinterName = "TOSHIBA B-462-TS22-CN-R", Language = PrinterLanguage.Auto };
+        Check(toshiba.ResolvePrinterLanguage() == PrinterLanguage.Tpcl, "打印语言：东芝队列自动识别为 TPCL", toshiba.PrinterName);
+        toshiba.Language = PrinterLanguage.Zpl;
+        Check(toshiba.ResolvePrinterLanguage() == PrinterLanguage.Zpl, "打印语言：手动指定优先于自动识别", "");
+        toshiba.Language = PrinterLanguage.Auto;
+
+        byte[] built = LabelJobBuilder.Build(LabelSpec.Label40x15, label, print, "", 1, toshiba);
+        Check(built.Length > 0 && built[0] == 0x1B, "打印语言：TPCL 作业按字节生成", built.Length + " 字节");
+        Check(!LabelJobBuilder.CanSendRawZpl(toshiba), "打印语言：TPCL 下禁止直发 ZPL 文件", "");
+
+        var zebra = new AppSettings { PrinterName = "ZDesigner ZT610-600dpi ZPL", Language = PrinterLanguage.Auto };
+        byte[] zpl = LabelJobBuilder.Build(LabelSpec.Label40x15, label, print, "", 1, zebra);
+        Check(System.Text.Encoding.ASCII.GetString(zpl).StartsWith("^XA", StringComparison.Ordinal),
+            "打印语言：Zebra 队列仍生成 ZPL", "");
+        Check(LabelJobBuilder.CanSendRawZpl(zebra), "打印语言：ZPL 下允许直发 ZPL 文件", "");
+
+        Check(PrinterService.IsToshibaLike("TOSHIBA B-462-TS22-CN-R"), "打印机：识别东芝队列", "");
+        Check(!PrinterService.IsToshibaLike("Technology Printer 200"), "打印机：不把 technology 误判为东芝", "");
+        Check(PrinterService.GuessDpi("TOSHIBA B-462-TS22-CN-R") == "300", "打印机：从东芝型号识别 300 dpi", "");
     }
 
     /// <summary>后台自动下载的暂存目录：按版本分开、能识别、清理时不误删 ready-*。</summary>

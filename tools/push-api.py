@@ -91,9 +91,10 @@ def split_signature(value):
     return name, email, iso_date(date)
 
 
-def remote_branch():
+def remote_branch(branch=None):
+    name = branch or BRANCH
     try:
-        return api("GET", f"/repos/{REPO}/git/ref/heads/{BRANCH}")["object"]["sha"]
+        return api("GET", f"/repos/{REPO}/git/ref/heads/{name}")["object"]["sha"]
     except urllib.error.HTTPError:
         return None
 
@@ -203,15 +204,28 @@ def main():
     args = sys.argv[1:]
     tag = None
     only = None
+    branch = BRANCH
     if "--tag" in args:
         tag = args[args.index("--tag") + 1]
     if "--only" in args:
         only = args[args.index("--only") + 1]
+    if "--branch" in args:
+        branch = args[args.index("--branch") + 1]
 
     head = git("rev-parse", "HEAD").stdout.decode().strip()
-    remote = remote_branch()
-    print("local HEAD  =", head[:7])
-    print("remote main =", remote[:7] if remote else "(无)")
+    remote = remote_branch(branch)
+    creating = False
+    if remote is None and branch != BRANCH:
+        # 远程还没这个分支：从 main 的 HEAD 分叉，本地分支必须能接上它。
+        base = remote_branch(BRANCH)
+        if not base:
+            sys.exit("远程 main 不存在，无法创建分支")
+        if git("merge-base", "--is-ancestor", base, head).returncode != 0:
+            sys.exit(f"本地 HEAD 不包含远程 main {base[:7]}，无法从 main 分叉")
+        remote = base
+        creating = True
+    print("local HEAD =", head[:7])
+    print(f"remote {branch} =", remote[:7] if remote else "(无)")
 
     pending = []
     if remote != head:
@@ -231,8 +245,11 @@ def main():
         sys.exit(f"推完之后远程 HEAD {remote[:7]} 与本地 {head[:7]} 不一致")
 
     if pending:
-        api("PATCH", f"/repos/{REPO}/git/refs/heads/{BRANCH}", {"sha": remote, "force": False})
-        print(f"已更新 {BRANCH} -> {remote[:7]}")
+        if creating:
+            api("POST", f"/repos/{REPO}/git/refs", {"ref": f"refs/heads/{branch}", "sha": remote})
+        else:
+            api("PATCH", f"/repos/{REPO}/git/refs/heads/{branch}", {"sha": remote, "force": False})
+        print(f"已更新 {branch} -> {remote[:7]}")
     elif remote == head:
         print("分支已一致，无需推送")
 

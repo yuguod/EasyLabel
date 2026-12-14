@@ -33,6 +33,19 @@ namespace EasyLabel.Core
         /// <summary>打印偏移补偿（mm）：整幅内容平移，用来抵消打印机固定的起始/贴偏误差。</summary>
         public double PrintOffsetXMm { get; set; }
         public double PrintOffsetYMm { get; set; }
+
+        /// <summary>
+        /// 打印机指令语言。Auto 时按队列名判断（东芝 → TPCL，其余 → ZPL）；
+        /// 网络直发拿不到队列名时用上次选过的队列名或手动指定值。
+        /// </summary>
+        public PrinterLanguage Language { get; set; }
+
+        /// <summary>东芝（TPCL）：是否使用碳带。热转印用碳带，热敏纸必须关掉，否则会报碳带错误。</summary>
+        public bool ToshibaUseRibbon { get; set; }
+
+        /// <summary>东芝（TPCL）：位图方向。不同机型起始方向不同，打出来颠倒时改这里。</summary>
+        public ToshibaImageMode ToshibaImage { get; set; }
+
         public int SettingsVersion { get; set; }
         public TextAlign TextAlign { get; set; }
         public string LastFolder { get; set; }
@@ -72,6 +85,9 @@ namespace EasyLabel.Core
             MarginRightMm = 1.2;
             PrintOffsetXMm = 0;
             PrintOffsetYMm = 0;
+            Language = PrinterLanguage.Auto;
+            ToshibaUseRibbon = true;
+            ToshibaImage = ToshibaImageMode.Normal;
             SettingsVersion = 2;
             TextAlign = TextAlign.Center;
             LastFolder = "";
@@ -184,6 +200,9 @@ namespace EasyLabel.Core
                 settings.MarginRightMm = GetDouble(root, "MarginRightMm", legacyMargin);
                 settings.PrintOffsetXMm = GetDouble(root, "PrintOffsetXMm", 0);
                 settings.PrintOffsetYMm = GetDouble(root, "PrintOffsetYMm", 0);
+                settings.Language = (PrinterLanguage)GetInt(root, "PrinterLanguage", (int)settings.Language);
+                settings.ToshibaUseRibbon = GetBool(root, "ToshibaUseRibbon", settings.ToshibaUseRibbon);
+                settings.ToshibaImage = (ToshibaImageMode)GetInt(root, "ToshibaImage", (int)settings.ToshibaImage);
                 settings.SettingsVersion = GetInt(root, "SettingsVersion", 0);
                 settings.TextAlign = (TextAlign)GetInt(root, "TextAlign", (int)settings.TextAlign);
                 settings.LastFolder = Get(root, "LastFolder", settings.LastFolder);
@@ -241,6 +260,9 @@ namespace EasyLabel.Core
                     new XElement("MarginRightMm", MarginRightMm.ToString("0.##", CultureInfo.InvariantCulture)),
                     new XElement("PrintOffsetXMm", PrintOffsetXMm.ToString("0.##", CultureInfo.InvariantCulture)),
                     new XElement("PrintOffsetYMm", PrintOffsetYMm.ToString("0.##", CultureInfo.InvariantCulture)),
+                    new XElement("PrinterLanguage", (int)Language),
+                    new XElement("ToshibaUseRibbon", ToshibaUseRibbon),
+                    new XElement("ToshibaImage", (int)ToshibaImage),
                     new XElement("SettingsVersion", 2),
                     new XElement("TextAlign", (int)TextAlign),
                     new XElement("LastFolder", Safe(LastFolder)),
@@ -283,6 +305,9 @@ namespace EasyLabel.Core
             MarginRightMm = ClampMargin(MarginRightMm, 0);
             PrintOffsetXMm = ClampMargin(PrintOffsetXMm, RenderOptions.MarginMinMm);
             PrintOffsetYMm = ClampMargin(PrintOffsetYMm, RenderOptions.MarginMinMm);
+            if (Language != PrinterLanguage.Zpl && Language != PrinterLanguage.Tpcl) Language = PrinterLanguage.Auto;
+            if (ToshibaImage != ToshibaImageMode.FlipVertical && ToshibaImage != ToshibaImageMode.Rotate180)
+                ToshibaImage = ToshibaImageMode.Normal;
             SettingsVersion = 2;
             if (string.IsNullOrWhiteSpace(DefaultLabel)) DefaultLabel = LabelSpec.Label40x15.Name;
             if (NetworkHost == null) NetworkHost = "";
@@ -299,6 +324,17 @@ namespace EasyLabel.Core
         public LabelSpec GetLabelSpec()
         {
             return LabelSpec.FromName(DefaultLabel);
+        }
+
+        /// <summary>
+        /// 实际生效的指令语言。Auto 时按队列名猜：东芝机型 → TPCL，其余 → ZPL。
+        /// 网络直发时照样用保留的队列名判断，所以“先选队列再改直连”不会把语言丢掉。
+        /// </summary>
+        public PrinterLanguage ResolvePrinterLanguage()
+        {
+            if (Language != PrinterLanguage.Auto) return Language;
+            PrinterLanguage guessed = PrinterService.GuessLanguage(PrinterName);
+            return guessed == PrinterLanguage.Auto ? PrinterLanguage.Zpl : guessed;
         }
 
         public PrintOptions CreatePrintOptions()
