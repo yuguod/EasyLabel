@@ -20,6 +20,7 @@ namespace EasyLabel.UI
         private ComboBox _printerLanguageCombo;
         private CheckBox _toshibaRibbon;
         private ComboBox _toshibaImageCombo;
+        private NumericUpDown _toshibaGap;
         private Label _languageHelp;
         private ComboBox _dpiCombo;
         private NumericUpDown _darkness;
@@ -190,11 +191,19 @@ namespace EasyLabel.UI
             toshibaRow.Controls.Add(_toshibaImageCombo);
             UiKit.AddRow(table, 4, "东芝选项", toshibaRow, fill: true);
 
+            _toshibaGap = UiKit.Numeric(0, 20, (decimal)_settings.ToshibaGapMm, 1, 0.1m);
+            _toshibaGap.ValueChanged += (s, e) =>
+            {
+                if (_loadingUi) return;
+                _settings.ToshibaGapMm = (double)_toshibaGap.Value;
+            };
+            UiKit.AddRow(table, 5, "标签间隙 mm", _toshibaGap);
+
             _printerHint = Theme.Label("", 8.4f, Theme.Muted);
             _printerHint.AutoSize = false;
             _printerHint.Height = 42;
             _printerHint.Dock = DockStyle.Fill;
-            table.Controls.Add(_printerHint, 0, 5);
+            table.Controls.Add(_printerHint, 0, 6);
             table.SetColumnSpan(_printerHint, 2);
 
             var help = Theme.Label("", 8.4f, Theme.Muted);
@@ -203,7 +212,7 @@ namespace EasyLabel.UI
             help.MinimumSize = new Size(0, 38);
             help.Tag = "language-help";
             _languageHelp = help;
-            table.Controls.Add(help, 0, 6);
+            table.Controls.Add(help, 0, 7);
             table.SetColumnSpan(help, 2);
 
             var testRow = new FlowLayoutPanel
@@ -217,7 +226,7 @@ namespace EasyLabel.UI
             _testPrint.Size = new Size(116, 36);
             _testPrint.Click += async (s, e) => await TestPrintAsync();
             testRow.Controls.Add(_testPrint);
-            table.Controls.Add(testRow, 0, 7);
+            table.Controls.Add(testRow, 0, 8);
             table.SetColumnSpan(testRow, 2);
 
             card.Content.Controls.Add(table);
@@ -548,6 +557,7 @@ namespace EasyLabel.UI
                 if (_toshibaRibbon != null) _toshibaRibbon.Checked = _settings.ToshibaUseRibbon;
                 if (_toshibaImageCombo != null)
                     _toshibaImageCombo.SelectedIndex = Math.Max(0, Math.Min(2, (int)_settings.ToshibaImage));
+                if (_toshibaGap != null) _toshibaGap.Value = (decimal)Math.Max(0, Math.Min(20, _settings.ToshibaGapMm));
                 FillLabelSizeCombo(_defaultLabelCombo, _settings.GetLabelSpec());
                 _defaultBarcodeCombo.SelectedIndex = (int)_settings.DefaultBarcodeType;
                 _defaultQrCombo.SelectedIndex = (int)_settings.DefaultQrEcc;
@@ -603,6 +613,7 @@ namespace EasyLabel.UI
             if (_toshibaRibbon != null) _settings.ToshibaUseRibbon = _toshibaRibbon.Checked;
             if (_toshibaImageCombo != null)
                 _settings.ToshibaImage = (ToshibaImageMode)Math.Max(0, Math.Min(2, _toshibaImageCombo.SelectedIndex));
+            if (_toshibaGap != null) _settings.ToshibaGapMm = (double)_toshibaGap.Value;
             LabelSpec defaultSpec = _defaultLabelCombo.SelectedItem as LabelSpec;
             if (defaultSpec != null) _settings.DefaultLabel = defaultSpec.Name;
             _settings.DefaultBarcodeType = (BarcodeType)Math.Max(0, _defaultBarcodeCombo.SelectedIndex);
@@ -636,13 +647,14 @@ namespace EasyLabel.UI
             bool tpcl = _settings.ResolvePrinterLanguage() == PrinterLanguage.Tpcl;
             if (_toshibaRibbon != null) _toshibaRibbon.Enabled = tpcl;
             if (_toshibaImageCombo != null) _toshibaImageCombo.Enabled = tpcl;
+            if (_toshibaGap != null) _toshibaGap.Enabled = tpcl;
             if (_languageHelp == null) return;
 
             if (tpcl)
             {
                 _languageHelp.Text =
                     "东芝（TPCL）：整张标签按位图发送，中文不依赖机器字库。\r\n" +
-                    "标签尺寸/间距/传感器请在打印机系统模式里设置；打出来上下颠倒时把“图像”改成上下翻转或旋转 180°。";
+                    "标签间隙默认 2 mm（卷纸两标签之间），走纸节距 = 标签高度 + 间隙；连续纸按 0 计算。打出来上下颠倒时把“图像”改成上下翻转或旋转 180°。";
                 _languageHelp.ForeColor = Theme.Success;
             }
             else

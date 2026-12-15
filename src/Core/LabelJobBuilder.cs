@@ -13,14 +13,16 @@ namespace EasyLabel.Core
         {
             if (settings == null) throw new ArgumentNullException("settings");
             return Build(spec, image, printOptions, comment, copies,
-                settings.ResolvePrinterLanguage(), settings.ToshibaUseRibbon, settings.ToshibaImage);
+                settings.ResolvePrinterLanguage(), settings.ToshibaUseRibbon, settings.ToshibaImage,
+                settings.ToshibaGapMm);
         }
 
         public static byte[] Build(LabelSpec spec, RenderedLabel image, PrintOptions printOptions,
-            string comment, int copies, PrinterLanguage language, bool useRibbon, ToshibaImageMode imageMode)
+            string comment, int copies, PrinterLanguage language, bool useRibbon, ToshibaImageMode imageMode,
+            double toshibaGapMm)
         {
             if (language == PrinterLanguage.Tpcl)
-                return TpclBuilder.BuildLabel(spec, image, printOptions, comment, copies, useRibbon, imageMode);
+                return TpclBuilder.BuildLabel(spec, image, printOptions, comment, copies, useRibbon, imageMode, toshibaGapMm);
             return ZplBuilder.ToAscii(ZplBuilder.BuildLabel(spec, image, printOptions, comment, copies));
         }
 

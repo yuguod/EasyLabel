@@ -46,6 +46,9 @@ namespace EasyLabel.Core
         /// <summary>东芝（TPCL）：位图方向。不同机型起始方向不同，打出来颠倒时改这里。</summary>
         public ToshibaImageMode ToshibaImage { get; set; }
 
+        /// <summary>东芝（TPCL）：间隙纸的标签间隙（mm）。[ESC]D 的走纸节距 = 标签高度 + 间隙；连续纸按 0。</summary>
+        public double ToshibaGapMm { get; set; }
+
         public int SettingsVersion { get; set; }
         public TextAlign TextAlign { get; set; }
         public string LastFolder { get; set; }
@@ -88,6 +91,7 @@ namespace EasyLabel.Core
             Language = PrinterLanguage.Auto;
             ToshibaUseRibbon = true;
             ToshibaImage = ToshibaImageMode.Normal;
+            ToshibaGapMm = 2.0;
             SettingsVersion = 2;
             TextAlign = TextAlign.Center;
             LastFolder = "";
@@ -203,6 +207,7 @@ namespace EasyLabel.Core
                 settings.Language = (PrinterLanguage)GetInt(root, "PrinterLanguage", (int)settings.Language);
                 settings.ToshibaUseRibbon = GetBool(root, "ToshibaUseRibbon", settings.ToshibaUseRibbon);
                 settings.ToshibaImage = (ToshibaImageMode)GetInt(root, "ToshibaImage", (int)settings.ToshibaImage);
+                settings.ToshibaGapMm = GetDouble(root, "ToshibaGapMm", settings.ToshibaGapMm);
                 settings.SettingsVersion = GetInt(root, "SettingsVersion", 0);
                 settings.TextAlign = (TextAlign)GetInt(root, "TextAlign", (int)settings.TextAlign);
                 settings.LastFolder = Get(root, "LastFolder", settings.LastFolder);
@@ -263,6 +268,7 @@ namespace EasyLabel.Core
                     new XElement("PrinterLanguage", (int)Language),
                     new XElement("ToshibaUseRibbon", ToshibaUseRibbon),
                     new XElement("ToshibaImage", (int)ToshibaImage),
+                    new XElement("ToshibaGapMm", ToshibaGapMm.ToString("0.##", CultureInfo.InvariantCulture)),
                     new XElement("SettingsVersion", 2),
                     new XElement("TextAlign", (int)TextAlign),
                     new XElement("LastFolder", Safe(LastFolder)),
@@ -308,6 +314,9 @@ namespace EasyLabel.Core
             if (Language != PrinterLanguage.Zpl && Language != PrinterLanguage.Tpcl) Language = PrinterLanguage.Auto;
             if (ToshibaImage != ToshibaImageMode.FlipVertical && ToshibaImage != ToshibaImageMode.Rotate180)
                 ToshibaImage = ToshibaImageMode.Normal;
+            if (double.IsNaN(ToshibaGapMm) || double.IsInfinity(ToshibaGapMm)) ToshibaGapMm = 2.0;
+            if (ToshibaGapMm < 0) ToshibaGapMm = 0;
+            if (ToshibaGapMm > 20) ToshibaGapMm = 20;
             SettingsVersion = 2;
             if (string.IsNullOrWhiteSpace(DefaultLabel)) DefaultLabel = LabelSpec.Label40x15.Name;
             if (NetworkHost == null) NetworkHost = "";

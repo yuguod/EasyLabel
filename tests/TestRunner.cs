@@ -1969,10 +1969,13 @@ internal static class TestRunner
     {
         var print = new PrintOptions { Dpi = 300, Speed = 4, MediaType = MediaType.Gap };
         RenderedLabel label = MakeTpclLabel(16, 2, 0, 0);
-        byte[] job = TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "tpcl", 3, true, ToshibaImageMode.Normal);
+        byte[] job = TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "tpcl", 3, true, ToshibaImageMode.Normal, 2.0);
         string text = System.Text.Encoding.ASCII.GetString(job);
 
-        Check(text.StartsWith("\u001BC\u000A\u0000", StringComparison.Ordinal), "TPCL：以清缓冲区开头", Head(text));
+        // [ESC]D：节距=15+2=17.0mm(0170)，有效印宽 40mm(0400)，有效印长 15mm(0150)
+        Check(text.StartsWith("\u001BD0170,0400,0150\u000A\u0000\u001BC\u000A\u0000", StringComparison.Ordinal),
+            "TPCL：先发标签尺寸 [ESC]D，间隙 2mm 计入走纸节距", Head(text));
+        Check(text.StartsWith("\u001BC\u000A\u0000", StringComparison.Ordinal) == false, "TPCL：清缓冲不再排在最前", "");
         Check(ContainsBytes(job, AsciiBytes("\u001BSG;0000D,0000D,0016,0002,1,")),
             "TPCL：图形命令坐标/宽/高度补足 4 位/Hex 模式", Head(text));
         Check(ContainsBytes(job, new byte[] { 0xFF, 0x00, 0xFF, 0x00, 0x0A, 0x00 }),
@@ -1984,7 +1987,7 @@ internal static class TestRunner
 
         // 3 位高度（177 点）必须补成 "0177"：位数不对打印机直接报命令错误（ERROR 灯亮）
         byte[] tall = TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 177, 0, 0),
-            print, "", 1, true, ToshibaImageMode.Normal);
+            print, "", 1, true, ToshibaImageMode.Normal, 2.0);
         byte[] tallHeader = AsciiBytes("\u001BSG;0000D,0000D,0016,0177,1,");
         int tallAt = IndexOfBytes(tall, tallHeader);
         Check(tallAt >= 0, "TPCL：三位高度补零到 4 位（0177）", "");
@@ -1996,27 +1999,43 @@ internal static class TestRunner
 
         // 超过 9999 点的高度写成 5 位
         byte[] huge = TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 12000, 0, 0),
-            print, "", 1, true, ToshibaImageMode.Normal);
+            print, "", 1, true, ToshibaImageMode.Normal, 2.0);
         Check(ContainsBytes(huge, AsciiBytes("\u001BSG;0000D,0000D,0016,12000,1,")),
             "TPCL：五位高度保持 5 位", "");
 
         // 连续纸 + 热敏：传感器 0、碳带 0
         var continuous = new PrintOptions { Dpi = 300, Speed = 4, MediaType = MediaType.Continuous };
         string passive = System.Text.Encoding.ASCII.GetString(
-            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, continuous, "", 1, false, ToshibaImageMode.Normal));
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, continuous, "", 1, false, ToshibaImageMode.Normal, 2.0));
+        Check(passive.StartsWith("\u001BD0150,0400,0150\u000A\u0000", StringComparison.Ordinal),
+            "TPCL：连续纸不计间隙（节距=标签高度）", Head(passive));
         Check(passive.Contains("\u001BXS;I,0001,0000C4000"), "TPCL：连续纸无传感器且无碳带", Head(passive));
+
+        // 标签尺寸各字段：宽固定 4 位；节距/长度 4 位；0.1 mm 定点
+        string custom = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label30x25, label, print, "", 1, true, ToshibaImageMode.Normal, 2.0));
+        Check(custom.StartsWith("\u001BD0270,0300,0250\u000A\u0000", StringComparison.Ordinal),
+            "TPCL：30×25 标签 + 2mm 间隙 → 节距 27.0/宽 30.0/长 25.0", Head(custom));
+
+        // 异常间隙：负数按 0，超过 20mm 夹到 20mm
+        string negativeGap = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "", 1, true, ToshibaImageMode.Normal, -5));
+        Check(negativeGap.StartsWith("\u001BD0150,0400,0150", StringComparison.Ordinal), "TPCL：负间隙按 0", Head(negativeGap));
+        string hugeGap = System.Text.Encoding.ASCII.GetString(
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "", 1, true, ToshibaImageMode.Normal, 50));
+        Check(hugeGap.StartsWith("\u001BD0350,0400,0150", StringComparison.Ordinal), "TPCL：间隙上限 20mm", Head(hugeGap));
 
         // 偏移：正数写成点坐标，负数按 0（TPCL 的坐标不接受负数）
         string shifted = System.Text.Encoding.ASCII.GetString(
-            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, 10, 5), print, "", 1, true, ToshibaImageMode.Normal));
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, 10, 5), print, "", 1, true, ToshibaImageMode.Normal, 2.0));
         Check(shifted.Contains("\u001BSG;0010D,0005D,"), "TPCL：正偏移写成点坐标", Head(shifted));
         string negative = System.Text.Encoding.ASCII.GetString(
-            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, -7, -3), print, "", 1, true, ToshibaImageMode.Normal));
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 2, -7, -3), print, "", 1, true, ToshibaImageMode.Normal, 2.0));
         Check(negative.Contains("\u001BSG;0000D,0000D,"), "TPCL：负偏移按 0 处理", Head(negative));
 
         // 份数上限
         string many = System.Text.Encoding.ASCII.GetString(
-            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "", 12000, true, ToshibaImageMode.Normal));
+            TpclBuilder.BuildLabel(LabelSpec.Label40x15, label, print, "", 12000, true, ToshibaImageMode.Normal, 2.0));
         Check(many.Contains("\u001BXS;I,9999,"), "TPCL：份数超过 9999 时截断", "");
 
         // 方向变换：宽 4 点、高 2 行，行尾有 4 位 padding
@@ -2037,6 +2056,9 @@ internal static class TestRunner
 
         byte[] built = LabelJobBuilder.Build(LabelSpec.Label40x15, label, print, "", 1, toshiba);
         Check(built.Length > 0 && built[0] == 0x1B, "打印语言：TPCL 作业按字节生成", built.Length + " 字节");
+        Check(System.Text.Encoding.ASCII.GetString(built).StartsWith("\u001BD0170,0400,0150", StringComparison.Ordinal),
+            "打印语言：TPCL 作业按设置里的间隙生成标签尺寸", "");
+        Check(Math.Abs(new AppSettings().ToshibaGapMm - 2.0) < 0.001, "设置：东芝标签间隙默认 2 mm", "");
         Check(!LabelJobBuilder.CanSendRawZpl(toshiba), "打印语言：TPCL 下禁止直发 ZPL 文件", "");
 
         var zebra = new AppSettings { PrinterName = "ZDesigner ZT610-600dpi ZPL", Language = PrinterLanguage.Auto };
