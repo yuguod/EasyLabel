@@ -1,9 +1,9 @@
 {
-    "version":  "1.17.1",
+    "version":  "1.17.2",
     "releaseDate":  "2026-12-15",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.17.1/EasyLabel-1.17.1-update.zip",
-    "sha256":  "0b6cbbb31a5e347a8cc927f8f49d2568e66b62656cb760994b01aa3829dcc0f4",
-    "size":  2443680,
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.17.2/EasyLabel-1.17.2-update.zip",
+    "sha256":  "5f2f2b8f1dd5b3a5a693b4446e34144a77d7f9688968516f1af81b8a5dd427fd",
+    "size":  2444596,
     "mandatory":  false,
-    "notes":  "v1.17.1（东芝测试版）\n\n· 修复东芝 B-462 实机打印报 ERROR 灯：\n  - 图形命令 [ESC]SG 的高度改为 4 位补零（如 0177），位数不足会报命令错误\n  - Hex 模式图形数据改为原始二进制字节（00H–FFH），此前误发 ASCII 十六进制文本导致数据长度翻倍、命令解析错位\n· 其余功能与 v1.17.0 相同：TPCL 直发、自动识别东芝机型、碳带与图像方向选项"
+    "notes":  "v1.17.2（东芝 TPCL 正式版）\n\n· 东芝（Toshiba）B-462 / B-452 / B-EX 等 TPCL 打印机支持正式合入主线（v1.17.0 / v1.17.1 实机验证通过）：\n  - 修复实机打印报 ERROR 灯：图形数据改为原始二进制字节（00H–FFH）、[ESC]SG 高度补足 4 位\n  - 新增「标签间隙」设置，默认 2 mm（卷纸两张标签之间的距离）；每次作业先发 [ESC]D 标签尺寸，走纸节距 = 标签高度 + 间隙，连续纸按 0 计算\n· 其余功能与 v1.16.1 相同"
 }
