@@ -1939,6 +1939,31 @@ internal static class TestRunner
         return head.Replace("\u001B", "<ESC>").Replace("\u000A", "<LF>").Replace("\u0000", "<NUL>");
     }
 
+    private static byte[] AsciiBytes(string text)
+    {
+        return System.Text.Encoding.ASCII.GetBytes(text);
+    }
+
+    private static int IndexOfBytes(byte[] data, byte[] pattern)
+    {
+        if (data == null || pattern == null || pattern.Length == 0) return -1;
+        for (int i = 0; i + pattern.Length <= data.Length; i++)
+        {
+            bool hit = true;
+            for (int j = 0; j < pattern.Length; j++)
+            {
+                if (data[i + j] != pattern[j]) { hit = false; break; }
+            }
+            if (hit) return i;
+        }
+        return -1;
+    }
+
+    private static bool ContainsBytes(byte[] data, byte[] pattern)
+    {
+        return IndexOfBytes(data, pattern) >= 0;
+    }
+
     /// <summary>东芝（TPCL）：命令结构、位图方向变换、语言与机型识别。</summary>
     private static void TestTpcl()
     {
@@ -1948,10 +1973,32 @@ internal static class TestRunner
         string text = System.Text.Encoding.ASCII.GetString(job);
 
         Check(text.StartsWith("\u001BC\u000A\u0000", StringComparison.Ordinal), "TPCL：以清缓冲区开头", Head(text));
-        Check(text.Contains("\u001BSG;0000D,0000D,0016,2,1,FF00FF00"), "TPCL：图形命令坐标/尺寸/8 点每字节", Head(text));
+        Check(ContainsBytes(job, AsciiBytes("\u001BSG;0000D,0000D,0016,0002,1,")),
+            "TPCL：图形命令坐标/宽/高度补足 4 位/Hex 模式", Head(text));
+        Check(ContainsBytes(job, new byte[] { 0xFF, 0x00, 0xFF, 0x00, 0x0A, 0x00 }),
+            "TPCL：图形数据是原始二进制字节（不是 ASCII 十六进制）", "");
+        Check(text.IndexOf("FF00FF00", StringComparison.Ordinal) < 0, "TPCL：不再输出 ASCII 十六进制文本", "");
         Check(text.Contains("\u001BXS;I,0003,0002C4200"), "TPCL：发行命令份数/间隙纸/速度/碳带", Head(text));
         Check(text.EndsWith("\u000A\u0000", StringComparison.Ordinal), "TPCL：以 LF NUL 结尾", "");
         Check(text.IndexOf("^XA", StringComparison.Ordinal) < 0, "TPCL：不混入 ZPL 指令", "");
+
+        // 3 位高度（177 点）必须补成 "0177"：位数不对打印机直接报命令错误（ERROR 灯亮）
+        byte[] tall = TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 177, 0, 0),
+            print, "", 1, true, ToshibaImageMode.Normal);
+        byte[] tallHeader = AsciiBytes("\u001BSG;0000D,0000D,0016,0177,1,");
+        int tallAt = IndexOfBytes(tall, tallHeader);
+        Check(tallAt >= 0, "TPCL：三位高度补零到 4 位（0177）", "");
+        // 数据长度 = ceil(16/8) × 177 = 354 字节，后接 LF NUL 与 XS 命令
+        int xsAt = IndexOfBytes(tall, AsciiBytes("\u001BXS;"));
+        Check(tallAt >= 0 && xsAt > tallAt && xsAt - (tallAt + tallHeader.Length) == 354 + 2,
+            "TPCL：图形数据长度 = ceil(宽/8)×高（字节数不翻倍）",
+            tallAt < 0 || xsAt < 0 ? "" : (xsAt - tallAt - tallHeader.Length).ToString());
+
+        // 超过 9999 点的高度写成 5 位
+        byte[] huge = TpclBuilder.BuildLabel(LabelSpec.Label40x15, MakeTpclLabel(16, 12000, 0, 0),
+            print, "", 1, true, ToshibaImageMode.Normal);
+        Check(ContainsBytes(huge, AsciiBytes("\u001BSG;0000D,0000D,0016,12000,1,")),
+            "TPCL：五位高度保持 5 位", "");
 
         // 连续纸 + 热敏：传感器 0、碳带 0
         var continuous = new PrintOptions { Dpi = 300, Speed = 4, MediaType = MediaType.Continuous };

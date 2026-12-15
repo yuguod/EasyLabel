@@ -1,9 +1,9 @@
 {
-    "version":  "1.17.0",
-    "releaseDate":  "2026-12-14",
-    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.17.0/EasyLabel-1.17.0-update.zip",
-    "sha256":  "f5b10b2a525b4e072a74e4ff21e1400a2d363f711bdb0482640036ce89383f08",
-    "size":  2445554,
+    "version":  "1.17.1",
+    "releaseDate":  "2026-12-15",
+    "url":  "https://github.com/yuguod/EasyLabel/releases/download/v1.17.1/EasyLabel-1.17.1-update.zip",
+    "sha256":  "0b6cbbb31a5e347a8cc927f8f49d2568e66b62656cb760994b01aa3829dcc0f4",
+    "size":  2443680,
     "mandatory":  false,
-    "notes":  "v1.17.0（东芝测试版）\n\n· 新增东芝 Toshiba（TPCL）打印机支持：B-462-TS22-CN-R / B-452 / B-EX 等机型可直接出纸\n· 打印设置新增“指令语言”（自动识别 / ZPL / TPCL），自动识别按队列名判断品牌\n· 东芝参数：碳带（热转印/热敏）、图像方向（正常/上下翻转/旋转 180°）\n· 东芝按整张位图发送，中文不依赖机器字库；标签尺寸/间距/传感器仍由打印机系统模式设置\n· 东芝机型自动识别 300 dpi\n· ZPL 打印路径与既有功能完全不变"
+    "notes":  "v1.17.1（东芝测试版）\n\n· 修复东芝 B-462 实机打印报 ERROR 灯：\n  - 图形命令 [ESC]SG 的高度改为 4 位补零（如 0177），位数不足会报命令错误\n  - Hex 模式图形数据改为原始二进制字节（00H–FFH），此前误发 ASCII 十六进制文本导致数据长度翻倍、命令解析错位\n· 其余功能与 v1.17.0 相同：TPCL 直发、自动识别东芝机型、碳带与图像方向选项"
 }

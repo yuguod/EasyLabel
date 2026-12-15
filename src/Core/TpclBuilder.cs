@@ -13,7 +13,7 @@ namespace EasyLabel.Core
     ///
     /// 只使用 4 条命令，把机型差异带来的风险降到最低：
     ///   [ESC]C    清图像缓冲区
-    ///   [ESC]SG   绘制图形（Hex 模式，8 点/字节，点阵顺序与 ZPL ^GFA 一致）
+    ///   [ESC]SG   绘制图形（Hex 模式，8 点/字节，原始二进制点阵，与 ZPL ^GFA 数据一致）
     ///   [ESC]XS   发行（份数 / 传感器 / 批处理 / 速度 / 碳带）
     ///   [LF][NUL] 每条命令的结束符
     ///
@@ -26,26 +26,6 @@ namespace EasyLabel.Core
         private const byte ESC = 0x1B;
         private const byte LF = 0x0A;
         private const byte NUL = 0x00;
-
-        private static readonly string[] HexDigits =
-        {
-            "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "0A", "0B", "0C", "0D", "0E", "0F",
-            "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "1A", "1B", "1C", "1D", "1E", "1F",
-            "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "2A", "2B", "2C", "2D", "2E", "2F",
-            "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "3A", "3B", "3C", "3D", "3E", "3F",
-            "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "4A", "4B", "4C", "4D", "4E", "4F",
-            "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "5A", "5B", "5C", "5D", "5E", "5F",
-            "60", "61", "62", "63", "64", "65", "66", "67", "68", "69", "6A", "6B", "6C", "6D", "6E", "6F",
-            "70", "71", "72", "73", "74", "75", "76", "77", "78", "79", "7A", "7B", "7C", "7D", "7E", "7F",
-            "80", "81", "82", "83", "84", "85", "86", "87", "88", "89", "8A", "8B", "8C", "8D", "8E", "8F",
-            "90", "91", "92", "93", "94", "95", "96", "97", "98", "99", "9A", "9B", "9C", "9D", "9E", "9F",
-            "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "AA", "AB", "AC", "AD", "AE", "AF",
-            "B0", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "BA", "BB", "BC", "BD", "BE", "BF",
-            "C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "CA", "CB", "CC", "CD", "CE", "CF",
-            "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "DA", "DB", "DC", "DD", "DE", "DF",
-            "E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "EA", "EB", "EC", "ED", "EE", "EF",
-            "F0", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "FA", "FB", "FC", "FD", "FE", "FF"
-        };
 
         private static readonly byte[] ReverseTable = BuildReverseTable();
 
@@ -85,16 +65,21 @@ namespace EasyLabel.Core
         }
 
         /// <summary>
-        /// 绘制图形：<c>[ESC]SG;xxxxD,yyyyD,wwww,hhh,1,&lt;hex&gt;</c>
+        /// 绘制图形：<c>[ESC]SG;xxxxD,yyyyD,wwww,hhhh,e,&lt;data&gt;</c>
         /// 坐标带 D 后缀表示按打印点（dots）而不是 0.1 mm 指定，避免毫米换算的舍入误差。
+        ///
+        /// 规范强制：宽度（cccc）4 位、高度（dddd）4 或 5 位，位数不对直接算“命令错误”
+        /// （打印机 ERROR 灯亮）。e=1 是 Hex 模式（8 点/字节），数据是 00H–FFH 的
+        /// 原始二进制字节，不是 ASCII 十六进制文本；字节数必须正好等于
+        /// ceil(宽/8) × 高，多发或少发都会让后续命令解析错位。
         /// </summary>
         private static void WriteGraphic(Stream stream, RenderedLabel image, byte[] bits)
         {
             WriteText(stream, "\x1BSG;");
             WriteText(stream, Dots(image.OffsetXDots) + "," + Dots(image.OffsetYDots) + ",");
             WriteText(stream, image.WidthDots.ToString("0000", CultureInfo.InvariantCulture) + ",");
-            WriteText(stream, image.HeightDots.ToString(CultureInfo.InvariantCulture) + ",1,");
-            WriteHex(stream, bits);
+            WriteText(stream, image.HeightDots.ToString("0000", CultureInfo.InvariantCulture) + ",1,");
+            stream.Write(bits, 0, bits.Length);
             WriteTerminator(stream);
         }
 
@@ -146,17 +131,6 @@ namespace EasyLabel.Core
         {
             byte[] bytes = Encoding.ASCII.GetBytes(text ?? "");
             stream.Write(bytes, 0, bytes.Length);
-        }
-
-        private static void WriteHex(Stream stream, byte[] data)
-        {
-            // 逐字节写，避免大标签再拼一个 2 倍大小的字符串。
-            for (int i = 0; i < data.Length; i++)
-            {
-                string pair = HexDigits[data[i]];
-                stream.WriteByte((byte)pair[0]);
-                stream.WriteByte((byte)pair[1]);
-            }
         }
 
         /// <summary>
